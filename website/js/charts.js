@@ -81,7 +81,10 @@ export class IForestDemo {
     this.pts = [...Array(160)].map(() => [0.42 + g() * 0.42, 0.55 + g() * 0.42]);
     this.outlier = [0.9, 0.14];
     this.pts.push(this.outlier);
-    this.normal = this.pts[7];
+    // the "normal" example is the point closest to the centre of the crowd (not one on its edge)
+    const cx = this.pts.slice(0, -1).reduce((s, p) => s + p[0], 0) / (this.pts.length - 1);
+    const cy = this.pts.slice(0, -1).reduce((s, p) => s + p[1], 0) / (this.pts.length - 1);
+    this.normal = this.pts.slice(0, -1).reduce((best, p) => (Math.hypot(p[0] - cx, p[1] - cy) < Math.hypot(best[0] - cx, best[1] - cy) ? p : best));
     this.lines = []; this.timer = null;
     canvas.addEventListener('click', () => this.run());
     this.draw();
@@ -103,8 +106,15 @@ export class IForestDemo {
   stop() { clearInterval(this.timer); this.timer = null; }
   run() {
     clearInterval(this.timer);
-    const rnd = mulberry(Math.floor(Math.random() * 1e6));
-    const a = this.isolate(this.outlier, rnd), b = this.isolate(this.normal, rnd);
+    // One random tree is just one sample: the real algorithm averages path lengths over many trees.
+    // To show that average behaviour in a single animation, draw trees until we get a representative
+    // one (outlier clearly shorter than the normal point).
+    let a, b;
+    for (let tries = 0; tries < 30; tries++) {
+      const rnd = mulberry(Math.floor(Math.random() * 1e6));
+      a = this.isolate(this.outlier, rnd); b = this.isolate(this.normal, rnd);
+      if (b.length >= a.length + 4) break;
+    }
     this.lines = []; let i = 0;
     const seq = [...a.map(l => ({ ...l, col: '#ff3b5c' })), null, ...b.map(l => ({ ...l, col: '#3ee6ff' }))];
     this.info.innerHTML = 'Isolating the <span class="red">red outlier</span>…';
