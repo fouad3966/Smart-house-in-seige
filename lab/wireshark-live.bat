@@ -21,4 +21,5 @@ if errorlevel 1 (
 REM stop leftover live streams from previous runs (recordings made with record.bat are kept)
 docker exec iot-ml sh -c "for p in /proc/[0-9]*; do case $(tr '\0' ' ' < $p/cmdline 2>/dev/null) in tcpdump*-w\ -*) kill ${p#/proc/};; esac; done"
 echo Capturing the smart-home network live - close Wireshark to stop.
-docker exec iot-ml tcpdump -i br-iot -U -s 0 -w - "ip and not host 172.30.0.1 and not port 8080 and not port 9000 and not udp port 5005" | %WS% -k -i -
+REM -k start capturing now, -S update the list live, -l auto-scroll to the newest packets
+docker exec iot-ml tcpdump -i br-iot -U -s 0 -w - "ip and not host 172.30.0.1 and not port 8080 and not port 9000 and not udp port 5005" | %WS% -k -S -l -i -

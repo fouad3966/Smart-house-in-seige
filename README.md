@@ -57,7 +57,7 @@ The script:
 5. opens **http://localhost:8080**
 
 ### Step 4: present
-In the browser, press **`F`** for fullscreen. The top-right pill must say **● LIVE LAB** in green.
+In the browser, press **`F`** for fullscreen. The top-right pill must say **LIVE LAB** in green.
 
 | Key | Action |
 |---|---|
@@ -70,15 +70,22 @@ In the browser, press **`F`** for fullscreen. The top-right pill must say **● 
 | `I` | IPS on/off |
 | `0` | reset the house (also stops a running attack) |
 | `M` | re-learn the ML baseline (30 s) |
+| `W` | open live Wireshark (same as the button, see Step 5) |
 
 You can also use the buttons in the "Attack console" panel. Drag to rotate the 3D house, scroll to zoom.
 
 ### Step 5 (optional): live Wireshark
-With Wireshark installed in `C:\Program Files\Wireshark`, double-click:
+With Wireshark installed in `C:\Program Files\Wireshark`, either double-click `lab\wireshark-live.bat`, or use the **🦈 Open live Wireshark** button on the demo slides (key `W`).
+
+A web page isn't allowed to start programs by itself, so the button asks a tiny local helper, `lab\wireshark-helper.ps1` (listens on `127.0.0.1:8091` only). **`start.ps1` starts it automatically.** If you started the lab another way, start it by hand:
+```powershell
+powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File .\lab\wireshark-helper.ps1
 ```
-lab\wireshark-live.bat
-```
+Fallback: if the helper isn't running, the button tries an `iotlab-wireshark:` link, which works after running `lab\install-wireshark-button.ps1` once (per-user, no admin; undo with `-Uninstall`; the browser asks for confirmation the first time). Clicking the button writes `[wireshark] …` in the attacker terminal, so you can see the click was received.
+
 Wireshark opens and captures the smart-home network live. Try the filters `mqtt`, `mqtt.msgtype == 1`, `telnet`, `tcp.flags.syn==1 && tcp.flags.ack==0`. You can also open the recorded captures: `website/assets/captures/smart-home-attack.pcap` (attack with IPS off) and `lab/captures/run_ips.pcap` (IPS on).
+
+If the packet list seems to **freeze** after you click a packet or change a filter, the capture is still running: Wireshark only stopped auto-scrolling. Re-enable it with **View → Auto Scroll in Live Capture**, or press **Ctrl+End** to jump to the newest packets. The status bar's packet counter keeps going up.
 
 ### Step 6: stop
 ```powershell
@@ -162,6 +169,8 @@ WS   /ws            live JSON stream (flows, alerts, ML scores, device states)
 │   ├── docker-compose.yml    ← the 9 containers and the br-iot network
 │   ├── start.ps1 / start.sh  ← one-command start
 │   ├── wireshark-live.bat    ← live Wireshark on the smart-home network
+│   ├── wireshark-helper.ps1  ← local helper behind the slide's Wireshark button (started by start.ps1)
+│   ├── install-wireshark-button.ps1 ← optional fallback link for that button
 │   ├── record.bat            ← record a .pcap into lab/captures
 │   ├── hub/                  ← Mosquitto config (weak on purpose)
 │   ├── devices/device.py     ← thermostat, door lock, camera (Telnet!), plug

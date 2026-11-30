@@ -37,5 +37,8 @@ if ($phase -notin @("armed", "detect")) {
 }
 try { Invoke-RestMethod -Method Post http://localhost:8080/api/reset | Out-Null } catch { }
 
+# helper for the slides' "Open live Wireshark" button (127.0.0.1:8091 only; exits at once if already running)
+Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSScriptRoot\wireshark-helper.ps1`""
+
 Write-Host "Lab ready -> http://localhost:8080  (press F for fullscreen)" -ForegroundColor Green
 Start-Process "http://localhost:8080"

@@ -62,6 +62,7 @@ Suricata **detects** on the bridge. In **IPS mode**, a "responder" turns each al
 | `I` | IPS on/off |
 | `0` | Reset the house: stops any running attack, door locked, IPS off, counters cleared |
 | `M` | Re-learn the ML baseline (30 s), if it was learned while something abnormal happened |
+| `W` | Open live Wireshark (same as the 🦈 button) |
 
 You can also click the buttons in the "Attack console" panel. The mouse rotates and zooms the 3D house.
 
@@ -75,9 +76,10 @@ You can also click the buttons in the "Attack console" panel. The mouse rotates 
    powershell -ExecutionPolicy Bypass -File .\lab\start.ps1        # from the repo folder
    ```
    This starts Docker Desktop if needed, starts the lab, waits for the ML model to train, resets the house and opens http://localhost:8080.
-3. Check the top-right pill says **● LIVE LAB** in green. **SIMULATION** in orange means the lab isn't reachable (see §7).
+3. Check the top-right pill says **LIVE LAB** in green. **SIMULATION** in orange means the lab isn't reachable (see §7).
 4. On slide 10, press `R` once to check that packets fly, then press `0` to reset.
-5. Open live Wireshark: double-click **`lab\wireshark-live.bat`**. Wireshark opens and is already capturing the house. Keep it minimized until Act 1.
+5. Open live Wireshark: click **🦈 Open live Wireshark** on a demo slide (or press `W`, or double-click **`lab\wireshark-live.bat`**). Wireshark opens and is already capturing the house. Keep it minimized until Act 1. *(The button works when the lab was started with `lab\start.ps1`, which also starts the small helper that opens Wireshark. The attacker terminal shows `[wireshark] opening live capture…` when it worked.)*
+   - If the packet list seems to **freeze** after you click a packet or change a filter, the capture is still running: Wireshark only stopped auto-scrolling. Re-enable it with **View → Auto Scroll in Live Capture**, or press **Ctrl+End** to jump to the newest packets. The status bar's packet counter keeps going up.
 6. Browser: Chrome or Edge, press `F` for fullscreen, zoom 100 %, display resolution 1920×1080 if the projector allows.
 7. Turn off notifications (Windows Focus Assist) and plug in the charger: the 3D scene and Docker use the GPU and CPU.
 
@@ -169,10 +171,15 @@ Close with: *"And all this time Suricata was in IDS mode, so it only watched. Lo
 > ⏱ If time is short, press **`A`** (full chain) once and narrate over it (about 45 s) instead of the 4 separate keys.
 
 ### Slide 11: What Wireshark revealed (0:30)
-These tables come from **our own capture** (`website/assets/captures/smart-home-attack.pcap`, the IDS run):
-- MQTT CONNECT from 172.30.0.66 with the password **`S3cretHome!` in clear**.
-- The `#` subscription and the **UNLOCK** / **35** commands from the attacker.
-- The **Follow TCP Stream** of the compromised camera: `root` / `vizxv`, BusyBox shell, `/bin/busybox ECCHI` (Mirai's signature), and `cat /etc/config/mqtt.conf` leaking the password.
+Six coloured cards, **one Wireshark filter per attack step**. This is the recap of what you just showed live:
+- **0 Normal life:** `mqtt.msgtype == 1`, the thermostat's password in clear.
+- **1 Recon:** the SYN-ACK filter, only 3 ports answered, including Telnet 23.
+- **2 Brute force:** `telnet.data contains "vizxv"` → Follow TCP Stream.
+- **3 Hijack:** the bot's `UNLOCK` on `home/door/lock/set`.
+- **4 SYN flood:** thousands of SYNs per second, plus the I/O Graph.
+- **5 IPS:** `ip.dst==172.30.0.66`, the house stops answering once the bot is blocked.
+
+Each card has a **⧉ copy button**: click it, Alt+Tab to Wireshark, and paste with Ctrl+V into the filter bar. No typing mistakes on stage.
 - *"The .pcap file is downloadable from the page; we have a challenge for you at the end."*
 
 ### Slide 12: I/O Graph & Conversations (0:20)

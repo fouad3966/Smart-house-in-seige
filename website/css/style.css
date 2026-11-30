@@ -48,7 +48,6 @@ body.hide-labels #labels { opacity: 0; }
 #status { pointer-events: auto; display: flex; gap: 8px; align-items: center; }
 .pill { font: 600 11px var(--mono); letter-spacing: .04em; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
 .pill.live { color: var(--green); border-color: rgba(52,245,164,.4); }
-.pill.live::before { content: "●"; margin-right: 6px; animation: blink 1.4s infinite; }
 .pill.sim { color: var(--amber); border-color: rgba(255,176,32,.4); }
 .pill.ips-on { color: var(--blue); border-color: rgba(76,141,255,.6); box-shadow: 0 0 14px rgba(76,141,255,.35); }
 @keyframes blink { 50% { opacity: .25; } }
@@ -157,6 +156,11 @@ body.show-hud #hud { opacity: 1; transform: none; pointer-events: auto; }
 .controls button:hover { border-color: var(--red); background: rgba(255,59,92,.12); }
 .controls button.atk span { display: block; font: 500 9px var(--mono); color: var(--muted); }
 .controls .wide2 { grid-column: span 2; }
+.controls .wide4 { grid-column: span 4; }
+.controls a.btn { display: block; text-align: center; text-decoration: none; font: 700 12px var(--sans); padding: 9px 6px; border-radius: 9px;
+  border: 1px solid rgba(255,176,32,.45); background: rgba(255,176,32,.08); color: var(--text); cursor: pointer; transition: all .2s; }
+.controls a.btn:hover { border-color: var(--amber); background: rgba(255,176,32,.18); text-decoration: none; }
+.controls a.btn span { font: 500 9px var(--mono); color: var(--muted); margin-left: 6px; }
 .controls #btn-ips { border-color: rgba(76,141,255,.5); }
 .controls #btn-ips.on { background: rgba(76,141,255,.25); box-shadow: 0 0 16px rgba(76,141,255,.35); }
 .controls #btn-reset:hover { border-color: var(--green); background: rgba(52,245,164,.1); }
@@ -188,6 +192,30 @@ body.show-hud #hud { opacity: 1; transform: none; pointer-events: auto; }
 .step { display: flex; gap: 10px; margin: 8px 0; font-size: clamp(13px, .95vw, 16px); color: #c9d4ea; }
 .step i { font-style: normal; flex: 0 0 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--mono); background: rgba(255,255,255,.08); color: var(--text); }
 .callout { border-left: 3px solid var(--amber); padding: 6px 12px; background: rgba(255,176,32,.07); border-radius: 0 10px 10px 0; font-size: 14px; margin-top: 10px; color: #f1e3c4; }
+
+/* "What Wireshark revealed": one card per attack step */
+.wsteps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 1680px; }
+.wstep { position: relative; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 14px;
+  padding: 14px 16px 12px; backdrop-filter: blur(10px); display: flex; flex-direction: column; gap: 9px;
+  box-shadow: 0 10px 30px -18px var(--c); }
+.wstep-head { display: flex; align-items: center; gap: 10px; }
+.wstep-head b { font-size: clamp(15px, 1.15vw, 20px); color: var(--text); }
+.wnum { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 800 14px var(--mono);
+  color: #04060c; background: var(--c); flex: 0 0 auto; }
+.wkey { margin-left: auto; font: 700 12px var(--mono); padding: 3px 9px; border-radius: 6px; color: var(--c);
+  border: 1px solid var(--c); background: rgba(255,255,255,.04); white-space: nowrap; }
+.wfilter { display: flex; align-items: stretch; gap: 6px; background: rgba(3,6,14,.9); border: 1px solid rgba(255,255,255,.08);
+  border-left: 3px solid var(--c); border-radius: 8px; padding: 7px 8px 7px 10px; }
+.wfilter code { flex: 1; font: 600 clamp(12px, .92vw, 15px)/1.45 var(--mono); color: var(--amber); word-break: break-word; }
+.wcopy { flex: 0 0 auto; align-self: center; background: transparent; border: 1px solid var(--line); color: var(--muted);
+  border-radius: 6px; width: 28px; height: 26px; cursor: pointer; font-size: 14px; transition: all .2s; }
+.wcopy:hover { color: var(--text); border-color: var(--c); }
+.wcopy.ok { color: var(--green); border-color: var(--green); }
+.wstep p { margin: 0; font-size: clamp(13px, .95vw, 16px); line-height: 1.45; color: #c9d4ea; }
+.wstep p code { font-size: .9em; color: var(--cyan); }
+.wnote { font: 500 11px var(--mono); color: var(--muted); }
+.wnote code { color: var(--muted); }
+@media (max-width: 1100px) { .wsteps { grid-template-columns: 1fr 1fr; } }
 
 /* charts */
 canvas.chart { width: 100%; height: 200px; display: block; }
