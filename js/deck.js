@@ -95,8 +95,40 @@ document.addEventListener('keydown', (e) => {
     else if (k === 'i') live.setIps(!live.ips);
     else if (k === '0') live.reset();
     else if (k === 'm') live.retrainMl();
+    else if (k === 'w') openWireshark();
   }
 });
+
+// "Open live Wireshark": 1) ask the local helper (lab\wireshark-helper.ps1, started by start.ps1),
+// 2) if it isn't running, fall back to the iotlab-wireshark: link (lab\install-wireshark-button.ps1).
+function wsNote(msg, level) {
+  const el = document.getElementById('atk-feed');
+  const d = document.createElement('div');
+  d.className = level; d.textContent = `[wireshark] ${msg}`; d.title = d.textContent;
+  el.prepend(d);
+}
+async function openWireshark() {
+  try {
+    await fetch('http://127.0.0.1:8091/open', { mode: 'no-cors', cache: 'no-store' });
+    wsNote('opening live capture… (check the taskbar if the window stays behind)', 'start');
+  } catch {
+    wsNote('helper not running - trying the iotlab-wireshark: link. If nothing opens, run lab\\start.ps1 again', 'try');
+    location.href = 'iotlab-wireshark:open';
+  }
+}
+document.getElementById('btn-wireshark').addEventListener('click', (e) => { e.preventDefault(); openWireshark(); });
+
+// "What Wireshark revealed": copy a filter to paste into Wireshark's filter bar
+document.querySelectorAll('.wcopy').forEach(btn => btn.addEventListener('click', async () => {
+  const text = btn.previousElementSibling.textContent;
+  try { await navigator.clipboard.writeText(text); }
+  catch { // older browsers / non-secure context fallback
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+  btn.textContent = '✓'; btn.classList.add('ok');
+  setTimeout(() => { btn.textContent = '⧉'; btn.classList.remove('ok'); }, 1200);
+}));
 
 // lazy YouTube embeds (no network call until clicked)
 document.querySelectorAll('.video[data-yt]').forEach(v => {

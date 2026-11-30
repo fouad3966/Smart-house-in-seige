@@ -216,18 +216,44 @@
   <div class="callout">IDS mode: Suricata only <b>watches</b>. Count the alerts on the right — we come back to them in Act 3.</div>
 </section>
 
-<section class="slide wide s2" data-speaker="2" data-cam="wide" data-dim data-enter="evidence">
-  <div class="kicker">Evidence from our capture</div>
+<section class="slide wide s2" data-speaker="2" data-cam="wide" data-dim>
+  <div class="kicker">Evidence in Wireshark · one filter per step</div>
   <h2>What Wireshark revealed</h2>
-  <p class="muted small" id="ev-summary"></p>
-  <div class="grid g2" style="max-width:1300px;align-items:start">
-    <div>
-      <div class="card"><h3>MQTT CONNECT — <span class="red">password in cleartext</span> <span class="muted small">(filter <code>mqtt.msgtype == 1</code>)</span></h3><table id="ev-creds"></table></div>
-      <div class="card" style="margin-top:10px"><h3>MQTT commands &amp; subscriptions <span class="muted small">(<code>mqtt.msgtype == 3 || mqtt.msgtype == 8</code>)</span></h3><table id="ev-cmds"></table></div>
+  <div class="wsteps">
+    <div class="wstep" style="--c: var(--cyan)">
+      <div class="wstep-head"><span class="wnum">0</span><b>Normal life</b><kbd class="wkey">—</kbd></div>
+      <div class="wfilter"><code>mqtt.msgtype == 1</code><button class="wcopy" title="Copy filter">⧉</button></div>
+      <p>Click the <b>CONNECT</b> from <code>.21</code> → expand <i>MQ Telemetry Transport</i>: the thermostat sends <b>home / <span class="hl">S3cretHome!</span></b> in clear text.</p>
+      <span class="wnote">first run <code>docker restart iot-thermostat</code></span>
     </div>
-    <div class="card"><h3>Follow TCP Stream — the compromised camera <span class="muted small">(<code>telnet</code>)</span></h3><pre id="ev-telnet" style="max-height:44vh"></pre></div>
+    <div class="wstep" style="--c: var(--yellow)">
+      <div class="wstep-head"><span class="wnum">1</span><b>Recon</b><kbd class="wkey">R</kbd></div>
+      <div class="wfilter"><code>tcp.flags.syn==1 &amp;&amp; tcp.flags.ack==1 &amp;&amp; ip.dst==172.30.0.66</code><button class="wcopy" title="Copy filter">⧉</button></div>
+      <p>Only <b>3 ports</b> answer "yes" out of ~60 tried. First number in <i>Info</i> = open port: <b class="hl">23 Telnet</b> on the camera, 80 and 1883.</p>
+    </div>
+    <div class="wstep" style="--c: var(--amber)">
+      <div class="wstep-head"><span class="wnum">2</span><b>Brute force</b><kbd class="wkey">B</kbd></div>
+      <div class="wfilter"><code>telnet.data contains "vizxv"</code><button class="wcopy" title="Copy filter">⧉</button></div>
+      <p>Right-click → <b>Follow → TCP Stream</b>: password <b class="hl">root / vizxv</b>, BusyBox shell, Mirai's <code>ECCHI</code> check, <code>mqtt_pass=</code> leaking.</p>
+    </div>
+    <div class="wstep" style="--c: var(--red)">
+      <div class="wstep-head"><span class="wnum">3</span><b>Hijack</b><kbd class="wkey">J</kbd></div>
+      <div class="wfilter"><code>mqtt.topic contains "lock" &amp;&amp; ip.src==172.30.0.66</code><button class="wcopy" title="Copy filter">⧉</button></div>
+      <p>The bot publishes on <code>home/door/lock/set</code>; the bytes pane reads <b class="hl">UNLOCK</b>, and the 3D door opens.</p>
+    </div>
+    <div class="wstep" style="--c: #ff5fa2">
+      <div class="wstep-head"><span class="wnum">4</span><b>SYN flood</b><kbd class="wkey">D</kbd></div>
+      <div class="wfilter"><code>tcp.flags.syn==1 &amp;&amp; tcp.flags.ack==0 &amp;&amp; tcp.dstport==1883</code><button class="wcopy" title="Copy filter">⧉</button></div>
+      <p><b>Thousands</b> of connection requests per second to the hub. Then <b>Statistics → I/O Graphs</b> shows the spike.</p>
+    </div>
+    <div class="wstep" style="--c: var(--blue)">
+      <div class="wstep-head"><span class="wnum">5</span><b>IPS</b><kbd class="wkey">0 → I → A</kbd></div>
+      <div class="wfilter"><code>ip.dst==172.30.0.66</code><button class="wcopy" title="Copy filter">⧉</button></div>
+      <p>Replies to the bot <b>stop the moment it's blocked</b>: the house no longer answers, <span class="green">the door stays locked</span>.</p>
+      <span class="wnote">reopen live Wireshark first (🦈 button / <kbd>W</kbd>)</span>
+    </div>
   </div>
-  <a class="src" href="assets/captures/smart-home-attack.pcap" download>Download the .pcap and open it in Wireshark</a>
+  <p class="small muted" style="margin-top:10px">Click <b>⧉</b> to copy a filter, then paste it in Wireshark's filter bar · offline: <a class="src" href="assets/captures/smart-home-attack.pcap" download>smart-home-attack.pcap</a></p>
 </section>
 
 <section class="slide wide s2" data-speaker="2" data-cam="wide" data-dim data-enter="evidence">
@@ -484,6 +510,8 @@
       <button class="atk wide2" data-attack="full">▶ Full kill chain<span>A</span></button>
       <button id="btn-ips">IPS: OFF</button>
       <button id="btn-reset">Reset ⟲</button>
+      <a class="btn wide4" id="btn-wireshark" href="iotlab-wireshark:open"
+         title="Opens Wireshark capturing the smart-home network live (via lab\wireshark-helper.ps1, started by lab\start.ps1)">🦈 Open live Wireshark<span>W</span></a>
     </div>
   </div>
   <div class="card">
@@ -517,7 +545,7 @@
 <div id="help"><div class="card">
   <h3>Shortcuts</h3>
   <p><kbd>→</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd> next · <kbd>←</kbd> <kbd>PgUp</kbd> previous · <kbd>F</kbd> fullscreen · <kbd>L</kbd> labels · drag = rotate, wheel = zoom</p>
-  <p>On demo slides: <kbd>R</kbd> recon · <kbd>B</kbd> brute force · <kbd>J</kbd> hijack · <kbd>D</kbd> flood · <kbd>A</kbd> full chain · <kbd>I</kbd> IPS on/off · <kbd>0</kbd> reset · <kbd>M</kbd> re-learn the ML baseline (30 s)</p>
+  <p>On demo slides: <kbd>R</kbd> recon · <kbd>B</kbd> brute force · <kbd>J</kbd> hijack · <kbd>D</kbd> flood · <kbd>A</kbd> full chain · <kbd>I</kbd> IPS on/off · <kbd>0</kbd> reset · <kbd>M</kbd> re-learn the ML baseline (30 s) · <kbd>W</kbd> open live Wireshark</p>
   <p class="muted small">Pill top-right: <span class="green">LIVE LAB</span> = connected to the Docker lab · <span class="amber">SIMULATION</span> = offline replay of the same scenario.</p>
 </div></div>
 
