@@ -1,0 +1,526 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Home Under Siege — IoT Intrusion Detection (IDS/IPS, Anomaly Detection, Wireshark)</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+<script src="data/evidence.js"></script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="labels"></div>
+<div id="vignette"></div>
+
+<header id="topbar">
+  <div id="speaker"><span class="dot" id="sp-dot">1</span><span>Speaker · <strong id="sp-name">—</strong></span></div>
+  <div id="status"><span class="pill" id="ips-pill">IDS MODE</span><span class="pill" id="mode-pill">CONNECTING</span></div>
+</header>
+
+<main id="deck">
+
+<!-- ============================================================ SPEAKER 1 : context & threats -->
+<section class="slide center s1" data-speaker="1" data-cam="title" data-labels="off">
+  <div class="kicker">IoT Security · Master 2 — Internet of Things</div>
+  <h1>Smart Home <span class="grad">Under Siege</span></h1>
+  <p class="lead">IoT Intrusion Detection — IDS / IPS, anomaly detection &amp; traffic analysis with Wireshark</p>
+  <p class="muted">A live attack on a smart home… detected, analysed and blocked in front of you.</p>
+  <div class="team">
+    <div><b>SPEAKER 1</b>Rabahi Mohamed Fouad</div>
+    <div><b>SPEAKER 2</b>Saidane Mohamed Elamine</div>
+    <div><b>SPEAKER 3</b>Bensalah Merwane</div>
+    <div><b>SPEAKER 4</b>Feraoun Mohammed Ali</div>
+  </div>
+  <p class="muted small" style="margin-top:26px">Press <kbd>→</kbd> to start · <kbd>H</kbd> for shortcuts · drag to rotate the 3D house</p>
+</section>
+
+<section class="slide s1" data-speaker="1" data-cam="split">
+  <div class="kicker">The plan · 15 minutes</div>
+  <h2>One house, five devices, one botnet.</h2>
+  <div class="grid g2">
+    <div class="card"><h3 class="cyan">1 · Why IoT is a target</h3><p>Real incidents, weaknesses, Mirai kill-chain</p></div>
+    <div class="card"><h3 class="amber">2 · See the attack</h3><p>IoT protocols, Wireshark, <b>live attack</b></p></div>
+    <div class="card"><h3 class="blue">3 · Detect &amp; block it</h3><p>IDS/IPS principles, Suricata rules, <b>live IDS → IPS</b></p></div>
+    <div class="card"><h3 class="violet">4 · Beyond signatures</h3><p>ML anomaly detection, state of the art, defences</p></div>
+  </div>
+  <p class="muted" style="margin-top:16px">Everything you will see runs in an <b>isolated Docker lab</b> on this laptop: a Mosquitto broker, a thermostat, a door lock, an IP camera, a smart plug, a Mirai-like attacker, Suricata and an ML sensor.</p>
+</section>
+
+<section class="slide s1" data-speaker="1" data-cam="wide" data-dim>
+  <div class="kicker">Threat landscape</div>
+  <h2>Billions of tiny computers nobody patches</h2>
+  <div class="grid g3" style="max-width:900px">
+    <div class="card"><div class="stat cyan">21.1 B</div><p>connected IoT devices expected by end of 2025 (→ 39 B in 2030)</p><a class="src" href="https://iot-analytics.com/number-connected-iot-devices/" target="_blank">IoT Analytics</a></div>
+    <div class="card"><div class="stat red">29.7 Tbps</div><p>record DDoS by the <b>Aisuru</b> IoT botnet (2025); later 31.4 Tbps by Aisuru/Kimwolf</p><a class="src" href="https://www.cloudflare.com/threat-intelligence/research/report/aisuru-botnet" target="_blank">Cloudflare</a><a class="src" href="https://www.bleepingcomputer.com/news/security/aisuru-botnet-sets-new-record-with-314-tbps-ddos-attack/" target="_blank">BleepingComputer</a></div>
+    <div class="card"><div class="stat amber">~60</div><p>default username/password pairs were enough for <b>Mirai</b> to enslave hundreds of thousands of devices</p><a class="src" href="https://github.com/jgamblin/Mirai-Source-Code" target="_blank">Mirai source</a></div>
+  </div>
+  <p style="max-width:860px;margin-top:16px">IoT devices are <b>always on</b>, <b>rarely updated</b>, often ship with <b>default credentials</b>, and are <b>too small to run an antivirus</b>. That is why the network — not the device — is where we detect intrusions.</p>
+</section>
+
+<section class="slide wide s1" data-speaker="1" data-cam="attacker" data-dim>
+  <div class="kicker">Real attacks, real proofs</div>
+  <h2>When IoT devices went rogue</h2>
+  <div class="timeline">
+    <div class="card"><span class="year">SEP 2016</span><h3>Mirai vs. KrebsOnSecurity &amp; OVH</h3><p>~620 Gbps then ~1 Tbps floods from hijacked cameras and DVRs. Source code published days later.</p><a class="src" href="https://en.wikipedia.org/wiki/Mirai_(malware)" target="_blank">Wikipedia</a></div>
+    <div class="card"><span class="year">21 OCT 2016</span><h3>Dyn DNS outage</h3><figure><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Level3_Outage_Map_(US)_-_21_October_2016.png?width=480" alt="Level3 outage map 21 Oct 2016" loading="lazy"></figure><p>Twitter, GitHub, Netflix, Reddit unreachable.</p><a class="src" href="https://en.wikipedia.org/wiki/DDoS_attacks_on_Dyn" target="_blank">Wikipedia</a></div>
+    <div class="card"><span class="year">2017</span><h3>Casino hacked via a fish tank</h3><p>A connected aquarium thermometer was the entry point; ~10 GB of data exfiltrated to Finland. Caught by Darktrace's anomaly detection.</p><a class="src" href="https://www.securityweek.com/hacked-smart-fish-tank-exfiltrated-data-rare-external-destination/" target="_blank">SecurityWeek</a></div>
+    <div class="card"><span class="year">MAR 2021</span><h3>Verkada: 150 000 cameras</h3><p>A "super admin" password found online exposed live feeds in hospitals, jails, schools and Tesla factories.</p><a class="src" href="https://www.bloomberg.com/news/articles/2021-03-09/hackers-expose-tesla-jails-in-breach-of-150-000-security-cams" target="_blank">Bloomberg</a></div>
+    <div class="card"><span class="year">2025 → 26</span><h3>Aisuru / Kimwolf</h3><p>Hundreds of thousands of routers &amp; cameras; record 29.7 Tbps then 31.4 Tbps DDoS; 15.7 Tbps against Azure.</p><a class="src" href="https://www.cloudflare.com/threat-intelligence/research/report/aisuru-botnet" target="_blank">Cloudflare</a><a class="src" href="https://securityaffairs.com/184749/cyber-crime/microsoft-mitigated-the-largest-cloud-ddos-ever-recorded-15-7-tbps.html" target="_blank">SecurityAffairs</a></div>
+  </div>
+  <div class="grid g2" style="margin-top:12px;max-width:1100px">
+    <div class="video" data-yt="MELgKKtYfpQ"><div class="poster">The Story of the Mirai Botnet (YouTube)</div></div>
+    <div class="card"><h3>Common pattern</h3><ul><li>weak / default / leaked <b>credentials</b></li><li>exposed management services (<b>Telnet</b>, web admin)</li><li>no monitoring — victims noticed <b>after</b> the damage</li><li>the fish-tank case was caught by <b>anomaly detection</b>, not by a signature</li></ul></div>
+  </div>
+</section>
+
+<section class="slide wide s1" data-speaker="1" data-cam="camera" data-dim>
+  <div class="kicker">Main vulnerabilities</div>
+  <h2>OWASP IoT Top 10 — and what our lab reproduces</h2>
+  <div class="grid g2" style="max-width:1200px">
+    <table class="card">
+      <tr><th>#</th><th>OWASP IoT Top 10 (2018)</th><th>In our lab</th></tr>
+      <tr><td>1</td><td>Weak, guessable or hard-coded passwords</td><td class="red">camera <code>root / vizxv</code></td></tr>
+      <tr><td>2</td><td>Insecure network services</td><td class="red">Telnet 23 open</td></tr>
+      <tr><td>3</td><td>Insecure ecosystem interfaces</td><td class="red">broker without ACLs</td></tr>
+      <tr><td>4</td><td>Lack of secure update mechanism</td><td class="muted">BusyBox 2015 firmware</td></tr>
+      <tr><td>5</td><td>Insecure / outdated components</td><td class="muted">old BusyBox, GoAhead web server</td></tr>
+      <tr><td>6</td><td>Insufficient privacy protection</td><td class="red">anyone can read <code>#</code></td></tr>
+      <tr><td>7</td><td>Insecure data transfer &amp; storage</td><td class="red">MQTT 1883 plaintext, password in a config file</td></tr>
+      <tr><td>8</td><td>Lack of device management</td><td class="muted">one shared account for every device</td></tr>
+      <tr><td>9</td><td>Insecure default settings</td><td class="red">factory defaults</td></tr>
+      <tr><td>10</td><td>Lack of physical hardening</td><td class="muted">out of scope</td></tr>
+    </table>
+    <div>
+      <div class="card"><h3>Why IoT is special</h3><ul><li>Constrained CPU / RAM / battery → <b>no host-based agent</b> (HIDS, antivirus)</li><li>Heterogeneous protocols: MQTT, CoAP, Zigbee, BLE, Modbus…</li><li>Long lifetime (10+ years), vendor stops patching</li><li>Physical consequences: doors, heating, cameras, industry</li></ul></div>
+      <a class="src" href="https://owasp.org/www-project-internet-of-things/" target="_blank">OWASP IoT Project</a>
+    </div>
+  </div>
+</section>
+
+<section class="slide wide s1" data-speaker="1" data-cam="attacker" data-dim>
+  <div class="kicker">Attack scenarios</div>
+  <h2>The Mirai kill chain — today's live scenario</h2>
+  <div class="chain">
+    <div><b>1</b>Scan<br><span class="muted small">random IPs, TCP 23 / 2323</span></div>
+    <div><b>2</b>Brute force<br><span class="muted small">~60 factory credentials</span></div>
+    <div><b>3</b>Report &amp; load<br><span class="muted small">victim sent to loader, malware dropped</span></div>
+    <div><b>4</b>Abuse<br><span class="muted small">steal data, pivot, control devices</span></div>
+    <div><b>5</b>C2<br><span class="muted small">bot waits for orders</span></div>
+    <div><b>6</b>DDoS<br><span class="muted small">SYN / UDP / GRE / HTTP floods</span></div>
+  </div>
+  <div class="grid g3" style="max-width:1200px">
+    <div class="card"><h3 class="amber">Other IoT attack families</h3><ul><li><b>Sniffing / MitM</b> on plaintext protocols</li><li><b>Spoofing &amp; injection</b> of commands (MQTT publish, CoAP PUT)</li><li><b>Replay</b> of captured commands</li><li><b>Amplification</b> (CoAP / SSDP over UDP)</li><li><b>Firmware</b> tampering, radio jamming (Zigbee/BLE)</li></ul></div>
+    <div class="card" style="grid-column: span 2"><h3 class="red">What our attacker (172.30.0.66) will do</h3>
+      <div class="step"><i>1</i><span><b>Recon</b> — TCP scan of 172.30.0.0/24 → finds Telnet on the camera</span></div>
+      <div class="step"><i>2</i><span><b>Brute force</b> — real entries from Mirai's <code>scanner.c</code> list until <code>root:vizxv</code> works, runs Mirai's <code>/bin/busybox ECCHI</code> check, steals the MQTT password</span></div>
+      <div class="step"><i>3</i><span><b>Hijack</b> — logs into the broker, subscribes to <code>#</code> (spies on everything), publishes <code>UNLOCK</code> to the door and 35 °C to the heating</span></div>
+      <div class="step"><i>4</i><span><b>DDoS</b> — SYN flood on the broker (rate-limited lab version: ~2 500 pkt/s)</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SPEAKER 2 : protocols, Wireshark, live attack -->
+<section class="slide wide s2" data-speaker="2" data-cam="top" data-dim>
+  <div class="kicker">How IoT talks</div>
+  <h2>IoT protocols and where they leak</h2>
+  <div class="grid g2" style="max-width:1250px;align-items:start">
+    <table class="card">
+      <tr><th>Protocol</th><th>Transport</th><th>Typical weakness</th><th>Secure variant</th></tr>
+      <tr><td><b>MQTT</b> (publish / subscribe)</td><td>TCP 1883</td><td>cleartext login &amp; data, wildcard <code>#</code>, no ACL</td><td>MQTT over TLS 8883 + ACL</td></tr>
+      <tr><td><b>CoAP</b> (REST for devices)</td><td>UDP 5683</td><td>spoofing, amplification DDoS</td><td>DTLS / OSCORE, 5684</td></tr>
+      <tr><td><b>Telnet / HTTP admin</b></td><td>TCP 23 / 80</td><td>default passwords, cleartext</td><td>disable · SSH / HTTPS</td></tr>
+      <tr><td><b>Zigbee / BLE</b></td><td>radio</td><td>key sniffing at pairing, replay, jamming</td><td>install codes, LE Secure Conn.</td></tr>
+      <tr><td><b>UPnP / SSDP</b></td><td>UDP 1900</td><td>opens router ports, amplification</td><td>disable on WAN</td></tr>
+    </table>
+    <div>
+      <svg class="diagram card" viewBox="0 0 520 300">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3ee6ff"/></marker></defs>
+        <rect x="190" y="110" width="140" height="70" rx="12" fill="#0b1830" stroke="#3ee6ff"/>
+        <text x="260" y="140" text-anchor="middle" font-weight="700">MQTT broker</text><text x="260" y="160" text-anchor="middle" class="m">172.30.0.10:1883</text>
+        <g font-size="13">
+          <rect x="10" y="20" width="140" height="44" rx="10" fill="#0b1222" stroke="#ffb020"/><text x="80" y="47" text-anchor="middle">thermostat</text>
+          <rect x="10" y="226" width="140" height="44" rx="10" fill="#0b1222" stroke="#ffb020"/><text x="80" y="253" text-anchor="middle">IP camera</text>
+          <rect x="370" y="20" width="140" height="44" rx="10" fill="#0b1222" stroke="#34f5a4"/><text x="440" y="47" text-anchor="middle">phone app</text>
+          <rect x="370" y="226" width="140" height="44" rx="10" fill="#0b1222" stroke="#34f5a4"/><text x="440" y="253" text-anchor="middle">door lock</text>
+        </g>
+        <path d="M150,48 C190,60 200,90 215,110" stroke="#3ee6ff" fill="none" marker-end="url(#ar)"/>
+        <path d="M150,248 C190,240 200,200 215,180" stroke="#3ee6ff" fill="none" marker-end="url(#ar)"/>
+        <path d="M305,110 C320,80 340,60 370,48" stroke="#3ee6ff" fill="none" marker-end="url(#ar)"/>
+        <path d="M305,180 C320,210 340,240 370,248" stroke="#3ee6ff" fill="none" marker-end="url(#ar)"/>
+        <text x="20" y="95" class="m">PUBLISH home/livingroom/temperature</text>
+        <text x="300" y="95" class="m">SUBSCRIBE home/+/+</text>
+        <text x="300" y="215" class="m">PUBLISH home/door/lock/set</text>
+        <text x="190" y="215" class="m" fill="#ff3b5c">anyone with the password</text>
+        <text x="190" y="229" class="m" fill="#ff3b5c">can publish anything</text>
+      </svg>
+      <a class="src" href="https://mqtt.org/mqtt-specification/" target="_blank">MQTT spec</a><a class="src" href="https://www.rfc-editor.org/rfc/rfc7252" target="_blank">RFC 7252 CoAP</a>
+    </div>
+  </div>
+</section>
+
+<section class="slide wide s2" data-speaker="2" data-cam="wide" data-dim>
+  <div class="kicker">Traffic analysis</div>
+  <h2>Wireshark in 60 seconds</h2>
+  <div class="grid g3" style="max-width:1250px;align-items:start">
+    <div class="card">
+      <h3 class="amber">The workflow</h3>
+      <div class="step"><i>1</i><span><b>Capture</b> on the right interface (here: the lab bridge <code>br-iot</code>, streamed with <code>tcpdump -w -</code>)</span></div>
+      <div class="step"><i>2</i><span><b>Filter</b> with display filters</span></div>
+      <div class="step"><i>3</i><span><b>Dissect</b> a packet (MQTT fields are decoded)</span></div>
+      <div class="step"><i>4</i><span><b>Follow → TCP Stream</b> to read a conversation</span></div>
+      <div class="step"><i>5</i><span><b>Statistics</b>: Protocol Hierarchy, Conversations, Endpoints, I/O Graph</span></div>
+    </div>
+    <div class="card">
+      <h3 class="amber">Display filters we use today</h3>
+      <div class="filters">
+        <code>mqtt</code><span>all MQTT</span>
+        <code>mqtt.msgtype == 1</code><span>CONNECT (has login)</span>
+        <code>mqtt.passwd</code><span>packets carrying a password</span>
+        <code>mqtt.msgtype == 8</code><span>SUBSCRIBE</span>
+        <code>mqtt.topic contains "lock"</code><span>door commands</span>
+        <code>telnet</code><span>Telnet sessions</span>
+        <code>tcp.flags.syn==1 &amp;&amp; tcp.flags.ack==0</code><span>new connections → scan / flood</span>
+        <code>ip.addr == 172.30.0.66</code><span>everything the attacker did</span>
+        <code>tcp.flags.reset==1</code><span>closed ports answering a scan</span>
+      </div>
+    </div>
+    <div>
+      <div class="video" data-yt="kJPbaJyaF0Q"><div class="poster">MQTT without TLS in Wireshark (YouTube)</div></div>
+      <a class="src" href="https://www.wireshark.org/docs/dfref/m/mqtt.html" target="_blank">Wireshark MQTT field reference</a>
+      <a class="src" href="https://www.wireshark.org/docs/wsug_html_chunked/" target="_blank">Wireshark User Guide</a>
+      <p class="small muted">Wireshark is a <b>passive</b>, <b>manual</b>, after-the-fact tool: perfect for investigation and for writing detection rules, impossible to use 24/7 by hand. That is the job of an IDS.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide demo s2" data-speaker="2" data-cam="demo" data-hud>
+  <span class="act">LIVE DEMO · ACT 1</span>
+  <h2>Normal life in the smart home</h2>
+  <div class="step"><i>1</i><span>Cyan dots = real MQTT packets captured on the lab bridge right now</span></div>
+  <div class="step"><i>2</i><span>Thermostat every ~2 s, plug every ~3 s, camera every ~4 s, the owner's app toggles the plug</span></div>
+  <div class="step"><i>3</i><span>In Wireshark: <code>mqtt</code> → <b>Statistics › Protocol Hierarchy</b> ≈ 100 % MQTT, flat <b>I/O graph</b></span></div>
+  <div class="step"><i>4</i><span>The ML sensor is <span class="violet">learning this baseline</span> — no attack labels needed</span></div>
+  <div class="callout">This regular, boring pattern is exactly what makes anomalies visible.</div>
+</section>
+
+<section class="slide demo s2" data-speaker="2" data-cam="demo" data-hud>
+  <span class="act">LIVE DEMO · ACT 2</span>
+  <h2>The attack</h2>
+  <div class="step"><i>R</i><span><b>Recon</b> — yellow scan packets; Wireshark: <code>tcp.flags.syn==1 &amp;&amp; tcp.flags.ack==0</code>, <code>tcp.flags.reset==1</code></span></div>
+  <div class="step"><i>B</i><span><b>Brute force</b> — orange Telnet; <code>telnet</code> → Follow TCP Stream shows each password tried</span></div>
+  <div class="step"><i>J</i><span><b>Hijack</b> — <code>mqtt.msgtype==1</code>: the stolen password is <b>readable</b>; watch the 3D door open</span></div>
+  <div class="step"><i>D</i><span><b>Flood</b> — red wave; <b>Statistics › I/O Graph</b> explodes</span></div>
+  <div class="callout">IDS mode: Suricata only <b>watches</b>. Count the alerts on the right — we come back to them in Act 3.</div>
+</section>
+
+<section class="slide wide s2" data-speaker="2" data-cam="wide" data-dim data-enter="evidence">
+  <div class="kicker">Evidence from our capture</div>
+  <h2>What Wireshark revealed</h2>
+  <p class="muted small" id="ev-summary"></p>
+  <div class="grid g2" style="max-width:1300px;align-items:start">
+    <div>
+      <div class="card"><h3>MQTT CONNECT — <span class="red">password in cleartext</span> <span class="muted small">(filter <code>mqtt.msgtype == 1</code>)</span></h3><table id="ev-creds"></table></div>
+      <div class="card" style="margin-top:10px"><h3>MQTT commands &amp; subscriptions <span class="muted small">(<code>mqtt.msgtype == 3 || mqtt.msgtype == 8</code>)</span></h3><table id="ev-cmds"></table></div>
+    </div>
+    <div class="card"><h3>Follow TCP Stream — the compromised camera <span class="muted small">(<code>telnet</code>)</span></h3><pre id="ev-telnet" style="max-height:44vh"></pre></div>
+  </div>
+  <a class="src" href="assets/captures/smart-home-attack.pcap" download>Download the .pcap and open it in Wireshark</a>
+</section>
+
+<section class="slide wide s2" data-speaker="2" data-cam="wide" data-dim data-enter="evidence">
+  <div class="kicker">Evidence from our capture</div>
+  <h2>Statistics › I/O Graph &amp; Conversations</h2>
+  <div class="grid g2" style="max-width:1300px;grid-template-columns:1.6fr 1fr;align-items:start">
+    <div class="card"><canvas class="chart" id="io-chart" style="height:300px"></canvas><div class="legend" id="io-legend"></div>
+      <p class="small muted">Packets per second over the full run, log scale. Flat cyan baseline → yellow scan → orange brute force → red SYN flood (~2 500 pkt/s, 3 orders of magnitude above normal).</p></div>
+    <div class="card"><h3>Statistics › Conversations</h3><table id="ev-conv"></table><p class="small muted">One host (<code>172.30.0.66</code>) dominates every top conversation — a classic signature of scanning and flooding.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ SPEAKER 3 : IDS / IPS -->
+<section class="slide wide s3" data-speaker="3" data-cam="shield" data-dim>
+  <div class="kicker">Principles</div>
+  <h2>IDS vs IPS</h2>
+  <div class="grid g2" style="max-width:1300px;align-items:start">
+    <svg class="diagram card" viewBox="0 0 620 320">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8d9bb8"/></marker></defs>
+      <text x="10" y="22" font-weight="700" fill="#a78bfa">IDS — passive (copy of traffic)</text>
+      <rect x="10" y="40" width="110" height="44" rx="10" fill="#1a0b14" stroke="#ff3b5c"/><text x="65" y="67" text-anchor="middle" font-size="13">attacker</text>
+      <rect x="250" y="40" width="110" height="44" rx="10" fill="#0b1830" stroke="#3ee6ff"/><text x="305" y="67" text-anchor="middle" font-size="13">switch / TAP</text>
+      <rect x="490" y="40" width="120" height="44" rx="10" fill="#0b1830" stroke="#3ee6ff"/><text x="550" y="67" text-anchor="middle" font-size="13">IoT devices</text>
+      <rect x="250" y="110" width="110" height="40" rx="10" fill="#1d1538" stroke="#a78bfa"/><text x="305" y="135" text-anchor="middle" font-size="13">IDS</text>
+      <line x1="120" y1="62" x2="248" y2="62" stroke="#8d9bb8" marker-end="url(#a2)"/><line x1="360" y1="62" x2="488" y2="62" stroke="#8d9bb8" marker-end="url(#a2)"/>
+      <line x1="305" y1="84" x2="305" y2="108" stroke="#a78bfa" stroke-dasharray="4 3" marker-end="url(#a2)"/>
+      <text x="370" y="135" class="m">SPAN copy → alert → SOC/SIEM</text>
+      <text x="10" y="192" font-weight="700" fill="#4c8dff">IPS — inline (traffic goes through it)</text>
+      <rect x="10" y="210" width="110" height="44" rx="10" fill="#1a0b14" stroke="#ff3b5c"/><text x="65" y="237" text-anchor="middle" font-size="13">attacker</text>
+      <rect x="250" y="210" width="110" height="44" rx="10" fill="#0b1a3a" stroke="#4c8dff"/><text x="305" y="237" text-anchor="middle" font-size="13">IPS</text>
+      <rect x="490" y="210" width="120" height="44" rx="10" fill="#0b1830" stroke="#3ee6ff"/><text x="550" y="237" text-anchor="middle" font-size="13">IoT devices</text>
+      <line x1="120" y1="232" x2="248" y2="232" stroke="#8d9bb8" marker-end="url(#a2)"/><line x1="360" y1="232" x2="488" y2="232" stroke="#34f5a4" marker-end="url(#a2)"/>
+      <text x="380" y="224" class="m" fill="#34f5a4">pass</text>
+      <text x="290" y="285" class="m" fill="#ff3b5c">✖ drop / reset / block host</text>
+      <text x="10" y="310" class="m">IDS: no latency, can't stop · IPS: can stop, adds latency, false positive = outage</text>
+    </svg>
+    <div>
+      <table class="card">
+        <tr><th></th><th>How it detects</th><th>+ / −</th></tr>
+        <tr><td><b>Signature-based</b></td><td>patterns of known attacks (<code>"/bin/busybox ECCHI"</code>)</td><td>precise, explainable · blind to new attacks</td></tr>
+        <tr><td><b>Anomaly-based</b></td><td>model of normal behaviour, flags deviations</td><td>finds zero-days · false positives</td></tr>
+        <tr><td><b>Stateful protocol analysis</b></td><td>checks protocols follow their spec (MQTT state machine)</td><td>catches abuse of protocols · costly</td></tr>
+      </table>
+      <div class="card" style="margin-top:10px"><p><b>Placement:</b> NIDS on the gateway / mirrored port (our choice — IoT can't run agents) vs. HIDS on the host · <b>Response:</b> alert → SIEM, or block (firewall rule, TCP reset, quarantine VLAN).</p></div>
+      <a class="src" href="https://csrc.nist.gov/pubs/sp/800/94/final" target="_blank">NIST SP 800-94</a>
+    </div>
+  </div>
+</section>
+
+<section class="slide wide s3" data-speaker="3" data-cam="shield" data-dim>
+  <div class="kicker">Tools</div>
+  <h2>Snort, Suricata, Zeek — and how we wired Suricata</h2>
+  <div class="grid g2" style="max-width:1300px;align-items:start">
+    <table class="card">
+      <tr><th></th><th>Snort 3</th><th>Suricata 8</th><th>Zeek</th></tr>
+      <tr><td>Type</td><td>signature IDS/IPS</td><td>signature IDS/IPS + protocol logs</td><td>network security monitor</td></tr>
+      <tr><td>Engine</td><td>multi-threaded (v3)</td><td>multi-threaded, Rust parsers</td><td>event-driven scripts</td></tr>
+      <tr><td>IoT protocols</td><td>plugins</td><td><b>MQTT</b>, Modbus, DNP3, ENIP…</td><td>MQTT, Modbus, DNP3 (scripts)</td></tr>
+      <tr><td>Output</td><td>alerts</td><td>EVE JSON (alerts + flows)</td><td>rich logs for analytics</td></tr>
+      <tr><td>Maintainer</td><td>Cisco Talos</td><td>OISF (8.0 released July 2025)</td><td>Zeek project</td></tr>
+    </table>
+    <div class="card">
+      <h3>Our lab architecture</h3>
+      <ul>
+        <li>All devices sit on the Docker bridge <code>br-iot</code> = the home LAN</li>
+        <li><b>Suricata 8.0.8</b> sniffs the bridge (AF_PACKET) with <b>10 custom rules</b> → EVE JSON</li>
+        <li><b>IPS mode</b> = active response: each attack alert → <code>iptables -I DOCKER-USER -s &lt;attacker&gt; -j DROP</code> on the home gateway within ~0.3 s</li>
+        <li>Inline variant (NFQUEUE, <code>drop</code> rules) provided in <code>ips.rules</code> for a real gateway</li>
+        <li>ML sensor on the same bridge, everything streamed to this page over WebSocket</li>
+      </ul>
+      <a class="src" href="https://forum.suricata.io/t/suricata-8-0-0-released/5854" target="_blank">Suricata 8 release</a><a class="src" href="https://docs.suricata.io/en/latest/rules/mqtt-keywords.html" target="_blank">Suricata MQTT keywords</a><a class="src" href="https://zeek.org/" target="_blank">Zeek</a>
+    </div>
+  </div>
+</section>
+
+<section class="slide wide s3" data-speaker="3" data-cam="camera" data-dim>
+  <div class="kicker">Writing detection</div>
+  <h2>Anatomy of a Suricata rule (from our ruleset)</h2>
+  <div class="code" style="max-width:1250px;font-size:15px"><span class="k">alert</span> <span class="p">tcp</span> <span class="a">$HOME_NET 23</span> -&gt; <span class="a">any any</span> (<span class="o">msg:</span><span class="s">"IOTLAB Telnet brute force - repeated Login incorrect"</span>; <span class="o">flow:</span>from_server,established; <span class="o">content:</span><span class="s">"Login incorrect"</span>; <span class="o">threshold:</span> type both, track by_dst, count 3, seconds 30; <span class="o">classtype:</span>attempted-admin; <span class="o">sid:</span>1000003; <span class="o">rev:</span>1;)</div>
+  <div class="anno" style="max-width:1250px">
+    <div style="border-color:var(--red)"><b>Action</b>alert · drop · reject · pass</div>
+    <div style="border-color:var(--amber)"><b>Protocol</b>tcp, udp, or app-layer: mqtt, http, dns…</div>
+    <div style="border-color:var(--cyan)"><b>Header</b>source → destination (IP, port)</div>
+    <div style="border-color:var(--violet)"><b>Options</b>what to match + thresholds + metadata</div>
+  </div>
+  <div class="grid g2" style="max-width:1250px;margin-top:12px">
+    <div class="code" style="font-size:12.5px"><span class="k">alert</span> <span class="p">mqtt</span> <span class="a">!172.30.0.5 any</span> -&gt; <span class="a">any any</span> (<span class="o">msg:</span><span class="s">"IOTLAB MQTT door UNLOCK from a non-app client"</span>; <span class="o">mqtt.publish.topic;</span> <span class="o">content:</span><span class="s">"home/door/lock/set"</span>; <span class="o">mqtt.publish.message;</span> <span class="o">content:</span><span class="s">"UNLOCK"</span>; nocase; sid:1000009;)
+<span class="muted"># app-layer keywords: Suricata parses MQTT itself</span></div>
+    <div class="code" style="font-size:12.5px"><span class="k">alert</span> <span class="p">tcp</span> <span class="a">any any</span> -&gt; <span class="a">$HOME_NET 1883</span> (<span class="o">msg:</span><span class="s">"IOTLAB DDoS - SYN flood against the MQTT broker"</span>; <span class="o">flow:</span>stateless; <span class="o">flags:</span>S,12; <span class="o">threshold:</span> type both, track by_dst, count 200, seconds 2; sid:1000010;)
+<span class="muted"># volumetric: counting, not content matching</span></div>
+  </div>
+  <p class="small muted">Our 10 rules cover the whole kill chain: scan · Telnet attempt · brute force · login success · Mirai <code>ECCHI</code> · credential leak · cleartext MQTT · <code>#</code> subscription · unauthorized UNLOCK · SYN flood.</p>
+</section>
+
+<section class="slide demo s3" data-speaker="3" data-cam="demo" data-hud>
+  <span class="act">LIVE DEMO · ACT 3</span>
+  <h2>Detection (IDS)</h2>
+  <div class="step"><i>1</i><span>Look at the <b>Suricata alerts</b> panel: every step of Act 2 produced an alert — with source, target and rule id</span></div>
+  <div class="step"><i>2</i><span>Severity tells the story: <span class="red">BusyBox shell</span> &gt; brute force &gt; scan. <span class="amber">Amber</span> = policy issue (cleartext MQTT)</span></div>
+  <div class="step"><i>3</i><span>Purple meter = <span class="violet">ML anomaly score</span> on the same traffic (speaker 4)</span></div>
+  <div class="step"><i>4</i><span>…but the door <b class="red">still opened</b>. Detection alone is not protection.</span></div>
+  <div class="callout">Ask the room: <b>how long</b> would it take a human SOC analyst to react to these alerts at 3 a.m.?</div>
+</section>
+
+<section class="slide demo s3" data-speaker="3" data-cam="shield" data-hud>
+  <span class="act">LIVE DEMO · ACT 4</span>
+  <h2>Prevention (IPS)</h2>
+  <div class="step"><i>0</i><span><b>Reset</b> the house (door locked, counters cleared)</span></div>
+  <div class="step"><i>I</i><span>Switch <b class="blue">IPS ON</b> — the blue shield is the gateway enforcing Suricata's verdicts</span></div>
+  <div class="step"><i>A</i><span>Replay the <b>full attack chain</b></span></div>
+  <div class="step"><i>✓</i><span>First alert (Telnet SYN during the scan) → attacker IP dropped in ~0.3 s. Brute force times out, hijack fails, flood dies at the shield. <b class="green">Door stays locked.</b></span></div>
+  <div class="card" style="margin-top:8px"><table>
+    <tr><th>Same attack, recorded</th><th>IDS run</th><th>IPS run</th></tr>
+    <tr><td>Telnet sessions reaching the camera</td><td class="red" id="cmp-ids-telnet">–</td><td class="green" id="cmp-ips-telnet">–</td></tr>
+    <tr><td>Attacker logins on the broker</td><td class="red" id="cmp-ids-login">–</td><td class="green" id="cmp-ips-login">–</td></tr>
+    <tr><td>Malicious MQTT commands delivered</td><td class="red" id="cmp-ids-cmd">–</td><td class="green" id="cmp-ips-cmd">–</td></tr>
+  </table></div>
+</section>
+
+<section class="slide wide s3" data-speaker="3" data-cam="shield" data-dim>
+  <div class="kicker">Honest limits</div>
+  <h2>Where IDS/IPS struggle</h2>
+  <div class="grid g3" style="max-width:1250px">
+    <div class="card"><h3 class="amber">Encryption</h3><p>With MQTT-over-TLS (the right thing to do!) the payload is invisible: no <code>content:"UNLOCK"</code>. Detection moves to metadata (JA3/JA4 fingerprints, flow stats, ML) or to the broker itself.</p></div>
+    <div class="card"><h3 class="amber">Evasion</h3><p>Slow scans under thresholds, fragmentation, many distributed bots (each one "quiet"), IP spoofing in floods, living off legitimate credentials (Verkada).</p></div>
+    <div class="card"><h3 class="amber">False positives</h3><p>An IPS that blocks the owner's phone or a firmware update is an outage. That is why we whitelist trusted devices and keep "policy" alerts in alert-only mode.</p></div>
+    <div class="card"><h3 class="amber">Scale &amp; cost</h3><p>Terabit floods (Aisuru) must be absorbed upstream (ISP / CDN scrubbing); a home or edge IPS protects the LAN, not the uplink.</p></div>
+    <div class="card"><h3 class="amber">Signatures age</h3><p>Rules only know yesterday's attacks; they need constant updates (ET Open, Talos) and tuning to each network.</p></div>
+    <div class="card"><h3 class="amber">The IPS is a target</h3><p>Inline devices add latency and a single point of failure → fail-open/fail-closed choice, high availability.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ SPEAKER 4 : ML, state of the art, defences -->
+<section class="slide wide s4" data-speaker="4" data-cam="wide" data-dim data-enter="iforest">
+  <div class="kicker">Anomaly detection</div>
+  <h2>Teaching the network what "normal" looks like</h2>
+  <div class="grid g2" style="max-width:1300px;align-items:start">
+    <div>
+      <canvas id="iforest" title="click to re-run"></canvas>
+      <p class="small" id="iforest-info"></p>
+      <p class="small muted">Isolation Forest (Liu, Ting &amp; Zhou, 2008): random trees cut the feature space at random. Anomalies are <b>few and different</b> → isolated in very few cuts. Click the chart to re-run.</p>
+    </div>
+    <div class="card">
+      <h3 class="violet">Our ML sensor (lab/ml/detector.py)</h3>
+      <ol style="padding-left:18px">
+        <li>Sniffs <code>br-iot</code> and builds a <b>feature vector every second</b>: packets, bytes, SYNs, RSTs, distinct ports, host pairs, Telnet &amp; MQTT packets, packet size</li>
+        <li><b>Learns 30 s of normal traffic</b> — unsupervised, no attack examples</li>
+        <li>Scores each window with <b>Isolation Forest</b> (log-scaled features) + a <b>per-feature baseline</b> (z-score) that explains <i>why</i></li>
+        <li>In the lab it flagged the scan (distinct ports), the brute force (Telnet packets) and the flood (SYN/s = ~2 500 vs 0) — <b>without any signature</b></li>
+      </ol>
+      <p class="small muted">Same idea as the fish-tank casino detection: the thermometer suddenly talked to a rare external host.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide wide s4" data-speaker="4" data-cam="top" data-dim>
+  <div class="kicker">State of the art</div>
+  <h2>Where research and industry are (2024–2026)</h2>
+  <div class="grid g3" style="max-width:1320px">
+    <div class="card"><h3 class="violet">Benchmark datasets</h3><ul>
+      <li><b>N-BaIoT</b> (2018) — 9 real devices infected by Mirai &amp; BASHLITE <a class="src" href="https://arxiv.org/abs/1805.03409" target="_blank">arXiv</a></li>
+      <li><b>TON_IoT</b> (UNSW, 2020) — IoT/IIoT telemetry + network</li>
+      <li><b>CICIoT2023</b> — 33 attacks, 7 classes, 105 devices <a class="src" href="https://www.unb.ca/cic/datasets/iotdataset-2023.html" target="_blank">UNB CIC</a></li></ul></div>
+    <div class="card"><h3 class="violet">Models</h3><ul>
+      <li><b>Kitsune</b> (NDSS 2018) — online ensemble of autoencoders, runs on a Raspberry Pi <a class="src" href="https://arxiv.org/abs/1802.09089" target="_blank">arXiv</a></li>
+      <li>CNN / LSTM / Transformers on flows; <b>Graph Neural Networks</b> on host graphs</li>
+      <li><b>LLMs</b> for alert triage &amp; explanation (e.g. XG-NID, 2024) <a class="src" href="https://arxiv.org/abs/2408.16021" target="_blank">arXiv</a></li></ul></div>
+    <div class="card"><h3 class="violet">Deployment trends</h3><ul>
+      <li><b>Federated learning</b> — devices train locally, share models, not data (DÏoT, ICDCS 2019) <a class="src" href="https://arxiv.org/abs/1804.07474" target="_blank">arXiv</a></li>
+      <li><b>TinyML</b> detection on the microcontroller itself</li>
+      <li><b>eBPF / XDP</b> drop at the NIC driver, millions of pkt/s</li>
+      <li>Suricata 8 <b>firewall mode</b> (experimental), DDoS scrubbing at the edge (Cloudflare)</li></ul></div>
+  </div>
+  <div class="card" style="max-width:1320px;margin-top:10px"><p><b>Open problems:</b> models that score 99 % on one dataset often collapse on another network (<b>generalisation</b>) · adversarial evasion · explainability for SOC analysts · encrypted traffic · labelling cost. That is why production systems <b>combine</b> signatures + anomaly detection, as our lab does.</p></div>
+</section>
+
+<section class="slide wide s4" data-speaker="4" data-cam="shield" data-dim>
+  <div class="kicker">Protection mechanisms</div>
+  <h2>Defence in depth for IoT</h2>
+  <div class="grid g2" style="max-width:1300px;align-items:start">
+    <div class="card"><h3 class="green">What would have stopped today's attack</h3><ul>
+      <li><b>Unique passwords</b> per device, no defaults → brute force fails</li>
+      <li><b>Disable Telnet</b> / exposed admin services</li>
+      <li><b>MQTT over TLS (8883)</b>, per-device accounts, <b>ACLs</b> (the camera cannot publish to the door)</li>
+      <li><b>Segmentation</b>: IoT VLAN, deny device ↔ device by default; <b>MUD</b> profiles (RFC 8520) describe what each device may talk to</li>
+      <li><b>Signed firmware updates</b></li>
+      <li><b>NIDS/IPS + ML</b> at the gateway, alerts into a SIEM, automated response</li>
+    </ul><a class="src" href="https://www.rfc-editor.org/rfc/rfc8520" target="_blank">RFC 8520 MUD</a></div>
+    <div class="card"><h3 class="cyan">Regulation is catching up</h3><ul>
+      <li><b>ETSI EN 303 645</b> — consumer IoT baseline, provision #1: no universal default passwords <a class="src" href="https://www.etsi.org/technologies/consumer-iot-security" target="_blank">ETSI</a></li>
+      <li><b>UK PSTI Act</b> — in force since 29 April 2024: default passwords banned</li>
+      <li><b>EU Cyber Resilience Act</b> — in force Dec 2024; <b>vulnerability &amp; incident reporting mandatory since 11 Sept 2026</b>; full requirements 11 Dec 2027 <a class="src" href="https://digital-strategy.ec.europa.eu/en/policies/cra-reporting" target="_blank">European Commission</a></li>
+      <li><b>US Cyber Trust Mark</b> (FCC) — voluntary label for smart devices</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="slide center s4" data-speaker="4" data-cam="title" data-labels="off">
+  <div class="kicker">Conclusion</div>
+  <h2 style="font-size:clamp(28px,3.2vw,52px)">See it · Detect it · <span class="grad">Stop it</span></h2>
+  <div class="grid g3" style="max-width:1100px;text-align:left;margin:10px auto">
+    <div class="card"><h3 class="amber">Wireshark</h3><p>showed the attack in detail: cleartext passwords, the Telnet session, the flood — but by hand, after the fact.</p></div>
+    <div class="card"><h3 class="blue">Suricata IDS → IPS</h3><p>turned that knowledge into 10 rules, alerted on every step and, in IPS mode, cut the attacker off in under a second.</p></div>
+    <div class="card"><h3 class="violet">ML anomaly detection</h3><p>learned "normal" in 30 s and flagged the attack with no signature — the key to unknown threats.</p></div>
+  </div>
+  <div class="card" style="max-width:760px;margin:14px auto;text-align:left">
+    <h3>🎯 Challenge: find the attacker</h3>
+    <p>Download our capture, open it in Wireshark and answer: <b>which IP attacked, which password opened the camera, and at what second did the door get unlocked?</b></p>
+    <a class="src" href="assets/captures/smart-home-attack.pcap" download>smart-home-attack.pcap (5 MB)</a>
+  </div>
+  <p class="lead">Thank you — questions?</p>
+  <p class="muted small">Rabahi Mohamed Fouad · Saidane Mohamed Elamine · Bensalah Merwane · Feraoun Mohammed Ali</p>
+</section>
+
+<section class="slide wide s4" data-speaker="4" data-cam="wide" data-dim>
+  <div class="kicker">References</div>
+  <h2>Sources</h2>
+  <div class="grid g2 small" style="max-width:1300px">
+    <div class="card"><ul>
+      <li>Antonakakis et al., "Understanding the Mirai Botnet", USENIX Security 2017 — <a href="https://www.usenix.org/conference/usenixsecurity17/technical-sessions/presentation/antonakakis" target="_blank">usenix.org</a></li>
+      <li>Mirai source code (archived) — <a href="https://github.com/jgamblin/Mirai-Source-Code" target="_blank">github.com/jgamblin/Mirai-Source-Code</a></li>
+      <li>DDoS attacks on Dyn — <a href="https://en.wikipedia.org/wiki/DDoS_attacks_on_Dyn" target="_blank">Wikipedia</a> · Level3 outage map: Wikimedia Commons</li>
+      <li>Cloudflare, Aisuru botnet report — <a href="https://www.cloudflare.com/threat-intelligence/research/report/aisuru-botnet" target="_blank">cloudflare.com</a></li>
+      <li>Fish-tank casino hack — <a href="https://www.securityweek.com/hacked-smart-fish-tank-exfiltrated-data-rare-external-destination/" target="_blank">SecurityWeek</a></li>
+      <li>Verkada breach — <a href="https://www.bloomberg.com/news/articles/2021-03-09/hackers-expose-tesla-jails-in-breach-of-150-000-security-cams" target="_blank">Bloomberg</a></li>
+      <li>OWASP IoT Top 10 (2018) — <a href="https://owasp.org/www-project-internet-of-things/" target="_blank">owasp.org</a></li>
+      <li>NIST SP 800-94, Guide to IDPS — <a href="https://csrc.nist.gov/pubs/sp/800/94/final" target="_blank">csrc.nist.gov</a></li>
+    </ul></div>
+    <div class="card"><ul>
+      <li>Suricata 8 docs &amp; MQTT keywords — <a href="https://docs.suricata.io/" target="_blank">docs.suricata.io</a></li>
+      <li>Liu, Ting, Zhou, "Isolation Forest", IEEE ICDM 2008</li>
+      <li>Mirsky et al., "Kitsune", NDSS 2018 — <a href="https://arxiv.org/abs/1802.09089" target="_blank">arXiv:1802.09089</a></li>
+      <li>Meidan et al., "N-BaIoT", IEEE Pervasive Computing 2018 — <a href="https://arxiv.org/abs/1805.03409" target="_blank">arXiv:1805.03409</a></li>
+      <li>Nguyen et al., "DÏoT: federated self-learning anomaly detection", ICDCS 2019 — <a href="https://arxiv.org/abs/1804.07474" target="_blank">arXiv:1804.07474</a></li>
+      <li>Neto et al., "CICIoT2023", Sensors 2023 — <a href="https://www.unb.ca/cic/datasets/iotdataset-2023.html" target="_blank">unb.ca/cic</a></li>
+      <li>EU Cyber Resilience Act reporting — <a href="https://digital-strategy.ec.europa.eu/en/policies/cra-reporting" target="_blank">ec.europa.eu</a> · ETSI EN 303 645 · RFC 8520 (MUD)</li>
+      <li>IoT Analytics, connected devices 2025 — <a href="https://iot-analytics.com/number-connected-iot-devices/" target="_blank">iot-analytics.com</a></li>
+    </ul></div>
+  </div>
+  <p class="small muted">Lab code: <code>lab/</code> (Docker Compose · Mosquitto · Suricata 8.0.8 · scikit-learn · Three.js r170). Educational use only — all attacks are confined to an isolated Docker network.</p>
+</section>
+
+</main>
+
+<!-- ============================================================ live HUD -->
+<aside id="hud">
+  <div class="card">
+    <h4>Attack console <em>bot 172.30.0.66</em></h4>
+    <div class="controls">
+      <button class="atk" data-attack="recon">Recon<span>R</span></button>
+      <button class="atk" data-attack="bruteforce">Brute force<span>B</span></button>
+      <button class="atk" data-attack="hijack">Hijack MQTT<span>J</span></button>
+      <button class="atk" data-attack="flood">SYN flood<span>D</span></button>
+      <button class="atk wide2" data-attack="full">▶ Full kill chain<span>A</span></button>
+      <button id="btn-ips">IPS: OFF</button>
+      <button id="btn-reset">Reset ⟲</button>
+    </div>
+  </div>
+  <div class="card">
+    <h4>Smart home <em>MQTT live state</em></h4>
+    <div class="devices">
+      <div>Heating<b id="dev-temp">–</b></div>
+      <div>Front door<b id="dev-door">LOCKED</b></div>
+      <div>Plug<b id="dev-plug">–</b></div>
+      <div>Camera<b id="dev-cam">–</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <h4>ML anomaly detector <span id="ml-phase"><em>starting</em></span></h4>
+    <div class="ml-row"><canvas id="ml-gauge"></canvas><canvas id="ml-spark"></canvas></div>
+    <div id="ml-reason"></div>
+  </div>
+  <div class="card grow" style="flex:1.3">
+    <h4>Suricata alerts <span class="counters">alerts <b id="c-alerts">0</b> · blocked <b id="c-blocked">0</b> · dropped pkts <b id="c-dropped">0</b></span></h4>
+    <div class="feed" id="alert-feed"></div>
+  </div>
+  <div class="card grow">
+    <h4>Attacker terminal</h4>
+    <div class="feed" id="atk-feed"></div>
+  </div>
+</aside>
+
+<div id="toc"></div>
+<div id="nav"><span id="counter"></span><button id="prev" title="previous">‹</button><button id="next" title="next">›</button></div>
+<div id="progress"></div>
+
+<div id="help"><div class="card">
+  <h3>Shortcuts</h3>
+  <p><kbd>→</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd> next · <kbd>←</kbd> <kbd>PgUp</kbd> previous · <kbd>F</kbd> fullscreen · <kbd>L</kbd> labels · drag = rotate, wheel = zoom</p>
+  <p>On demo slides: <kbd>R</kbd> recon · <kbd>B</kbd> brute force · <kbd>J</kbd> hijack · <kbd>D</kbd> flood · <kbd>A</kbd> full chain · <kbd>I</kbd> IPS on/off · <kbd>0</kbd> reset</p>
+  <p class="muted small">Pill top-right: <span class="green">LIVE LAB</span> = connected to the Docker lab · <span class="amber">SIMULATION</span> = offline replay of the same scenario.</p>
+</div></div>
+
+<script type="module" src="js/deck.js"></script>
+</body>
+</html>
