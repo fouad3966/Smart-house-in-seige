@@ -44,6 +44,8 @@ export class Live {
   attack(name) { return this.api(`/api/attack/${name}`); }
   setIps(on) { return this.api(`/api/ips/${on ? 'on' : 'off'}`); }
   reset() { return this.api('/api/reset'); }
+  retrainMl() { return this.api('/api/ml/retrain'); }
+  redraw() { this.drawGauge(this._meter || 0, this._anom); this.drawSpark(); }
 
   setMode(m, why = '') {
     this.mode = m;
@@ -68,6 +70,10 @@ export class Live {
         this.counters.alerts = m.state.alerts || 0;
         this.counters.blocked = m.state.blocked || 0;
         this.counters.dropped = m.state.dropped_packets || 0;
+        if (m.state.ips === 'on' && (m.state.blocked_hosts || []).includes('172.30.0.66')) {
+          this.attackerBlocked = true;
+          this.scene.setLabel('attacker', 'BLOCKED by IPS', true);
+        }
         (m.history || []).forEach(a => this.alert(a, true));
         this.renderCounters();
         break;
@@ -79,11 +85,14 @@ export class Live {
       case 'ips': this.setIpsUi(m.mode === 'on'); break;
       case 'block':
         this.attackerBlocked = true;
+        this.counters.blocked = m.blocked_total ?? this.counters.blocked + 1;
+        this.renderCounters();
         this.feed('#alert-feed', `<span class="sev">IPS</span> iptables DROP ${esc(m.ip)} <span class="muted">← sid ${m.sid}</span>`, 'al blk');
         this.scene.shieldHit(); this.scene.flash('attacker', 0x4c8dff); this.scene.setLabel('attacker', 'BLOCKED by IPS', true);
         break;
       case 'dropstats': this.counters.dropped = m.packets; this.renderCounters(); break;
       case 'reset':
+        this.attackerBlocked = false;
         $('#alert-feed').innerHTML = ''; $('#atk-feed').innerHTML = '';
         this.counters = { alerts: 0, blocked: 0, dropped: 0 }; this.renderCounters();
         this.scene.setLabel('attacker', 'Mirai-like attacker');
@@ -165,6 +174,7 @@ export class Live {
     $('#ml-reason').innerHTML = m.anomaly
       ? `<b>${esc(m.by)}</b>: ${esc(m.top_feature)} = ${m.top_value} <span>(baseline ${m.top_baseline})</span>`
       : `IF score ${m.if_score} / threshold ${m.if_threshold}`;
+    this._meter = m.meter; this._anom = m.anomaly;
     this.drawGauge(m.meter, m.anomaly);
     this.drawSpark();
   }
@@ -197,6 +207,7 @@ export class Live {
     const el = $(sel);
     const d = document.createElement('div');
     d.className = cls; d.innerHTML = html;
+    d.title = d.textContent;
     el.prepend(d);
     while (el.children.length > 40) el.lastChild.remove();
   }
@@ -248,8 +259,10 @@ class Sim {
   api(path) {
     const [, , kind, arg] = path.split('/');
     if (kind === 'attack') this.run(arg);
+    if (kind === 'ml') { this.t0 = Date.now(); this.armed = false; }
     if (kind === 'ips') { this.ips = arg === 'on'; if (!this.ips) this.blocked = false; this.emit({ type: 'ips', mode: arg }); }
     if (kind === 'reset') {
+      this.gen = (this.gen || 0) + 1; // aborts any running scripted attack
       this.ips = false; this.blocked = false; this.alerts = this.blk = 0; this.lock = 'LOCKED'; this.target = 21;
       this.emit({ type: 'reset' }); this.emit({ type: 'ips', mode: 'off' }); this.devices();
     }
@@ -285,6 +298,11 @@ class Sim {
       if_score: (0.55 + Math.random() * 0.05 + (e ? e.meter / 300 : 0)).toFixed(3), if_threshold: 0.72 });
   }
 
+  async wait(ms) {
+    await sleep(ms);
+    if ((this.gen || 0) !== this.runGen) throw new Error('aborted');
+  }
+
   say(stage, msg, level = 'info') { this.emit({ type: 'attack', stage, msg, level }); }
 
   alert(sid, sig, src, dst, dport, count = 1) {
@@ -292,7 +310,8 @@ class Sim {
     this.emit({ type: 'alert', sid, sig, src, dst, dport, count, action: 'allowed', total: this.alerts, blocked_total: this.blk });
     if (this.ips && !this.blocked && sid !== 1000007) {
       this.blocked = true;
-      this.emit({ type: 'block', ip: '172.30.0.66', sid, reason: sig });
+      this.blk += 1;
+      this.emit({ type: 'block', ip: '172.30.0.66', sid, reason: sig, blocked_total: this.blk });
     }
   }
 
@@ -302,9 +321,12 @@ class Sim {
   async run(name) {
     if (this.busy) return this.say(name, 'another attack is still running - wait');
     this.busy = true;
+    this.runGen = this.gen || 0;
     try {
-      if (name === 'full') { for (const s of ['recon', 'bruteforce', 'hijack', 'flood']) { await this[s](); await sleep(1500); } }
+      if (name === 'full') { for (const s of ['recon', 'bruteforce', 'hijack', 'flood']) { await this[s](); await this.wait(1500); } }
       else await this[name]();
+    } catch (e) {
+      if (e.message === 'aborted') this.say(name, 'aborted by Reset', 'done'); else throw e;
     } finally { this.busy = false; this.extra = null; }
   }
 
@@ -316,7 +338,7 @@ class Sim {
       hosts.forEach(h => this.atk(h, 'scan', 3));
       if (i === 1) this.alert(1000002, 'IOTLAB Telnet connection to an IoT device (Mirai vector)', '172.30.0.66', '172.30.0.23', 23);
       if (i === 3) this.alert(1000001, 'IOTLAB Recon - TCP port scan against the IoT subnet', '172.30.0.66', '172.30.0.10', 554);
-      await sleep(300);
+      await this.wait(300);
     }
     if (this.blocked) { this.say('recon', '172.30.0.10 open: [1883]', 'found'); this.say('recon', 'Telnet exposed on: nothing', 'done'); }
     else { this.say('recon', '172.30.0.10 open: [1883]', 'found'); this.say('recon', '172.30.0.23 open: [23, 80]', 'found'); this.say('recon', "Telnet exposed on: ['172.30.0.23']", 'done'); }
@@ -326,23 +348,23 @@ class Sim {
   async bruteforce() {
     const cam = '172.30.0.23';
     this.say('bruteforce', `Telnet dictionary attack on ${cam}:23 using Mirai's default-credential list`, 'start');
-    if (this.blocked) { this.atk(cam, 'telnet', 3); await sleep(1500); return this.say('bruteforce', 'connection to 172.30.0.23:23 failed (TimeoutError) - blocked?', 'blocked'); }
+    if (this.blocked) { this.atk(cam, 'telnet', 3); await this.wait(1500); return this.say('bruteforce', 'connection to 172.30.0.23:23 failed (TimeoutError) - blocked?', 'blocked'); }
     this.extra = { meter: 62, by: 'baseline z-score', feat: 'Telnet packets/s', val: 15, base: 0 };
     const creds = ['root:xc3511', 'root:admin', 'admin:admin', 'root:888888', 'root:xmhdipc', 'root:default', 'root:juantech', 'root:123456', 'root:54321', 'support:support', 'root:<empty>', 'admin:password', 'root:root', 'root:12345', 'user:user', 'admin:<empty>', 'root:pass', 'admin:admin1234', 'root:1111', 'admin:smcadmin'];
     this.alert(1000002, 'IOTLAB Telnet connection to an IoT device (Mirai vector)', '172.30.0.66', cam, 23);
     for (let i = 0; i < creds.length; i++) {
-      if (this.blocked) { await sleep(1200); return this.say('bruteforce', 'session error TimeoutError - blocked?', 'blocked'); }
+      if (this.blocked) { await this.wait(1200); return this.say('bruteforce', 'session error TimeoutError - blocked?', 'blocked'); }
       this.atk(cam, 'telnet', 3); this.reply(cam, 'telnet', 2);
       this.say('bruteforce', `tried ${creds[i]} - incorrect`, 'try');
       if (i === 3) this.alert(1000003, 'IOTLAB Telnet brute force - repeated Login incorrect', cam, '172.30.0.66', 52344);
-      await sleep(330);
+      await this.wait(330);
     }
     this.atk(cam, 'telnet', 4); this.reply(cam, 'telnet', 4);
     this.say('bruteforce', 'SUCCESS  root:vizxv  -> root shell on the camera', 'found');
     this.alert(1000004, 'IOTLAB Telnet login SUCCESS - BusyBox root shell on IoT device', cam, '172.30.0.66', 52370);
-    await sleep(500);
+    await this.wait(500);
     this.alert(1000005, 'IOTLAB Mirai signature - /bin/busybox ECCHI check', '172.30.0.66', cam, 23);
-    await sleep(400);
+    await this.wait(400);
     this.alert(1000006, 'IOTLAB Credential leak - MQTT password read from device config', cam, '172.30.0.66', 52370);
     this.say('bruteforce', 'Looted /etc/config/mqtt.conf -> MQTT creds home:S3cretHome!', 'found');
     this.extra = null;
@@ -350,20 +372,20 @@ class Sim {
 
   async hijack() {
     this.say('hijack', "Connecting to broker 172.30.0.10:1883 as 'home' (plaintext MQTT, no TLS, no ACL)", 'start');
-    if (this.blocked) { this.atk('172.30.0.10', 'mqtt', 3); await sleep(1500); return this.say('hijack', 'broker unreachable (TimeoutError) - blocked?', 'blocked'); }
+    if (this.blocked) { this.atk('172.30.0.10', 'mqtt', 3); await this.wait(1500); return this.say('hijack', 'broker unreachable (TimeoutError) - blocked?', 'blocked'); }
     this.atk('172.30.0.10', 'mqtt', 3);
     this.alert(1000007, 'IOTLAB MQTT credentials sent in cleartext (no TLS)', '172.30.0.66', '172.30.0.10', 1883);
-    await sleep(600);
+    await this.wait(600);
     this.say('hijack', "Subscribed to '#' - eavesdropping on the whole house for 6 s...");
     this.alert(1000008, 'IOTLAB MQTT wildcard # subscription - eavesdropping', '172.30.0.66', '172.30.0.10', 1883);
-    for (let i = 0; i < 12; i++) { if (this.blocked) break; this.reply('172.30.0.10', 'mqtt', 2); await sleep(500); }
+    for (let i = 0; i < 12; i++) { if (this.blocked) break; this.reply('172.30.0.10', 'mqtt', 2); await this.wait(500); }
     if (this.blocked) return this.say('hijack', 'Nothing received - subscription was blocked', 'blocked');
     ['home/camera/motion = {"motion": false}', 'home/door/lock/state = LOCKED', 'home/livingroom/temperature = {"c": 21.04, "target": 21.0}', 'home/plug/power = {"state": "ON", "w": 44.1}']
       .forEach(t => this.say('hijack', `captured  ${t}`, 'found'));
     this.say('hijack', 'Publishing  home/door/lock/set = UNLOCK');
     this.atk('172.30.0.10', 'mqtt', 3);
     this.alert(1000009, 'IOTLAB MQTT door UNLOCK command from a non-app client', '172.30.0.66', '172.30.0.10', 1883);
-    await sleep(400);
+    await this.wait(400);
     this.emit({ type: 'flows', items: [{ s: '172.30.0.10', d: '172.30.0.22', p: 'mqtt', n: 2 }, { s: '172.30.0.10', d: '172.30.0.21', p: 'mqtt', n: 2 }] });
     this.lock = 'UNLOCKED'; this.target = 35; this.devices();
     this.say('hijack', 'Door UNLOCK + thermostat 35 C sent', 'done');
@@ -378,7 +400,7 @@ class Sim {
       if (i === 3) this.alert(1000010, 'IOTLAB DDoS - SYN flood against the MQTT broker', '172.30.0.66', '172.30.0.10', 1883, 1);
       if (this.blocked) { dropped += 625; if (i % 4 === 0) this.emit({ type: 'dropstats', packets: dropped }); }
       if (i % 8 === 7) this.say('flood', `${sent} SYN packets sent`);
-      await sleep(250);
+      await this.wait(250);
     }
     this.say('flood', `done - ${sent} packets`, 'done');
     this.extra = null;

@@ -25,8 +25,8 @@ export function renderEvidence() {
   document.getElementById('ev-telnet').innerHTML = tr;
   const ips = window.EVIDENCE?.ips;
   if (ips) {
-    document.getElementById('cmp-ids-telnet').textContent = ev.telnet_sessions;
-    document.getElementById('cmp-ips-telnet').textContent = ips.telnet_sessions;
+    document.getElementById('cmp-ids-telnet').textContent = ev.telnet_logins ?? '–';
+    document.getElementById('cmp-ips-telnet').textContent = ips.telnet_logins ?? '–';
     document.getElementById('cmp-ids-login').textContent = ev.mqtt_credentials.filter(c => c.src.endsWith('.66')).length;
     document.getElementById('cmp-ips-login').textContent = ips.mqtt_credentials.filter(c => c.src.endsWith('.66')).length;
     document.getElementById('cmp-ids-cmd').textContent = ev.mqtt_commands.filter(c => c.src.endsWith('.66')).length;
@@ -46,8 +46,11 @@ function drawIO(c, ev) {
   const bw = (W - pad.l - pad.r) / n;
   x.clearRect(0, 0, W, H);
   x.font = '20px JetBrains Mono, Consolas, monospace'; x.fillStyle = '#8d9bb8'; x.strokeStyle = 'rgba(120,170,255,.12)'; x.lineWidth = 1;
-  for (const v of [1, 10, 100, 1000, 3000]) {
-    if (v > ymax * 1.2) continue;
+  // 1, 10, 100, ... up to the data maximum, plus the maximum itself so the top is always labelled
+  const ticks = [];
+  for (let v = 1; v <= ymax; v *= 10) ticks.push(v);
+  if (ymax / ticks[ticks.length - 1] >= 2) ticks.push(ymax);
+  for (const v of ticks) {
     const y = H - pad.b - ly(v) * (H - pad.t - pad.b);
     x.beginPath(); x.moveTo(pad.l, y); x.lineTo(W - pad.r, y); x.stroke();
     x.textAlign = 'right'; x.fillText(v.toLocaleString(), pad.l - 10, y + 6);
@@ -97,6 +100,7 @@ export class IForestDemo {
     }
     return lines;
   }
+  stop() { clearInterval(this.timer); this.timer = null; }
   run() {
     clearInterval(this.timer);
     const rnd = mulberry(Math.floor(Math.random() * 1e6));
@@ -111,7 +115,7 @@ export class IForestDemo {
         return;
       }
       const l = seq[i++];
-      if (l === null) { this.done = this.lines.length; this.info.innerHTML = `<span class="red">Outlier: ${a.length} splits</span> · now isolating a <span class="cyan">normal point</span>…`; }
+      if (l === null) { this.info.innerHTML = `<span class="red">Outlier: ${a.length} splits</span> · now isolating a <span class="cyan">normal point</span>…`; }
       else this.lines.push(l);
       this.draw();
     }, 260);
