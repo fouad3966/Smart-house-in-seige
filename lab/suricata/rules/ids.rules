@@ -1,0 +1,22 @@
+# ============================================================================
+#  IoT Lab - DETECTION rules (action: alert)   -- always loaded
+#  Written for Suricata 8. Each rule maps to one step of the Mirai-style kill chain.
+# ============================================================================
+
+# ---- Reconnaissance ---------------------------------------------------------
+alert tcp any any -> $HOME_NET ![1883,8080] (msg:"IOTLAB Recon - TCP port scan against the IoT subnet"; flow:stateless; flags:S,12; threshold: type both, track by_src, count 25, seconds 5; classtype:attempted-recon; sid:1000001; rev:1;)
+
+# ---- Infection vector: Telnet ----------------------------------------------
+alert tcp any any -> $HOME_NET [23,2323] (msg:"IOTLAB Telnet connection to an IoT device (Mirai vector)"; flow:stateless; flags:S,12; threshold: type limit, track by_src, count 1, seconds 30; classtype:attempted-admin; sid:1000002; rev:1;)
+alert tcp $HOME_NET 23 -> any any (msg:"IOTLAB Telnet brute force - repeated Login incorrect"; flow:from_server,established; content:"Login incorrect"; threshold: type both, track by_dst, count 3, seconds 30; classtype:attempted-admin; sid:1000003; rev:1;)
+alert tcp $HOME_NET 23 -> any any (msg:"IOTLAB Telnet login SUCCESS - BusyBox root shell on IoT device"; flow:from_server,established; content:"BusyBox"; classtype:successful-admin; sid:1000004; rev:1;)
+alert tcp any any -> $HOME_NET 23 (msg:"IOTLAB Mirai signature - /bin/busybox ECCHI check"; flow:to_server,established; content:"/bin/busybox ECCHI"; classtype:trojan-activity; sid:1000005; rev:1;)
+alert tcp $HOME_NET 23 -> any any (msg:"IOTLAB Credential leak - MQTT password read from device config"; flow:from_server,established; content:"mqtt_pass="; classtype:policy-violation; sid:1000006; rev:1;)
+
+# ---- MQTT abuse -------------------------------------------------------------
+alert mqtt any any -> any any (msg:"IOTLAB MQTT credentials sent in cleartext (no TLS)"; mqtt.connect.flags:username,password; threshold: type limit, track by_src, count 1, seconds 600; classtype:policy-violation; sid:1000007; rev:1;)
+alert mqtt any any -> any any (msg:"IOTLAB MQTT wildcard # subscription - eavesdropping"; mqtt.subscribe.topic; content:"#"; classtype:attempted-recon; sid:1000008; rev:1;)
+alert mqtt !172.30.0.5 any -> any any (msg:"IOTLAB MQTT door UNLOCK command from a non-app client"; mqtt.publish.topic; content:"home/door/lock/set"; mqtt.publish.message; content:"UNLOCK"; nocase; classtype:attempted-admin; sid:1000009; rev:1;)
+
+# ---- DDoS -------------------------------------------------------------------
+alert tcp any any -> $HOME_NET 1883 (msg:"IOTLAB DDoS - SYN flood against the MQTT broker"; flow:stateless; flags:S,12; threshold: type both, track by_dst, count 200, seconds 2; classtype:attempted-dos; sid:1000010; rev:1;)

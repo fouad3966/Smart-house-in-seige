@@ -1,0 +1,128 @@
+# ---------------------------------------------------------------------------
+#  "Smart Home Under Siege"  -  IoT Intrusion Detection teaching lab
+#  Everything runs in an isolated Docker network (172.30.0.0/24, bridge br-iot).
+#  Nothing here touches your real LAN or the Internet. Educational use only.
+# ---------------------------------------------------------------------------
+name: iotlab
+
+x-device: &device
+  build: ./devices
+  restart: unless-stopped
+  depends_on: [hub]
+
+networks:
+  iotnet:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-iot
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1
+
+volumes:
+  suricata-logs:
+  shared:
+
+services:
+  # ------------------------------------------------------------------ MQTT broker
+  hub:
+    image: eclipse-mosquitto:2
+    container_name: iot-hub
+    hostname: smart-hub
+    restart: unless-stopped
+    volumes:
+      - ./hub/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./hub/entrypoint.sh:/entry.sh:ro
+    entrypoint: ["/bin/sh", "/entry.sh"]
+    networks:
+      iotnet: { ipv4_address: 172.30.0.10 }
+
+  # ------------------------------------------------------------------ IoT devices
+  thermostat:
+    <<: *device
+    container_name: iot-thermostat
+    hostname: thermostat
+    environment: { ROLE: thermostat }
+    networks:
+      iotnet: { ipv4_address: 172.30.0.21 }
+
+  doorlock:
+    <<: *device
+    container_name: iot-doorlock
+    hostname: doorlock
+    environment: { ROLE: doorlock }
+    networks:
+      iotnet: { ipv4_address: 172.30.0.22 }
+
+  camera:
+    <<: *device
+    container_name: iot-camera
+    hostname: ipcam
+    environment: { ROLE: camera }
+    networks:
+      iotnet: { ipv4_address: 172.30.0.23 }
+
+  plug:
+    <<: *device
+    container_name: iot-plug
+    hostname: smartplug
+    environment: { ROLE: plug }
+    networks:
+      iotnet: { ipv4_address: 172.30.0.24 }
+
+  # ------------------------------------------------------------------ attacker (Mirai-like bot)
+  attacker:
+    build: ./attacker
+    container_name: iot-attacker
+    hostname: bot-66
+    restart: unless-stopped
+    cap_add: [NET_RAW, NET_ADMIN]
+    environment:
+      MONITOR_HOST: 172.30.0.5
+    networks:
+      iotnet: { ipv4_address: 172.30.0.66 }
+
+  # ------------------------------------------------------------------ Suricata NIDS + active-response IPS
+  suricata:
+    build: ./suricata
+    container_name: iot-suricata
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN, NET_RAW, SYS_NICE]
+    volumes:
+      - suricata-logs:/var/log/suricata
+      - shared:/shared
+      - ./suricata/rules:/rules-src:ro
+    depends_on: [hub]
+
+  # ------------------------------------------------------------------ ML anomaly detector + packet sensor
+  ml:
+    build: ./ml
+    container_name: iot-ml
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment:
+      IFACE: br-iot
+      MONITOR_HOST: 172.30.0.5
+      LEARN_SECONDS: "30"
+    volumes:
+      - ./captures:/captures
+    depends_on: [monitor]
+
+  # ------------------------------------------------------------------ home app + presentation server
+  monitor:
+    build: ./monitor
+    container_name: iot-monitor
+    hostname: home-app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - suricata-logs:/suricata:ro
+      - shared:/shared
+      - ../website:/website:ro
+    depends_on: [hub]
+    networks:
+      iotnet: { ipv4_address: 172.30.0.5 }

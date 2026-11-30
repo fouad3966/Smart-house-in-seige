@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.claude/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+# new recordings stay local; the two reference runs are versioned
+lab/captures/*.pcap
+!lab/captures/run_ids.pcap
+!lab/captures/run_ips.pcap
