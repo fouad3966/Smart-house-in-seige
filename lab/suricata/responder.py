@@ -7,6 +7,7 @@ Switching IPS off removes all rules created here.
 """
 import json
 import os
+import shlex
 import socket
 import subprocess
 import sys
@@ -23,14 +24,17 @@ blocked = set()
 
 
 def ipt(*args):
-    return subprocess.run(["iptables", *args], capture_output=True, text=True)
+    r = subprocess.run(["iptables", *args], capture_output=True, text=True)
+    if r.returncode != 0:  # never fail silently: an IPS that can't write rules must say so
+        print(f"[ips] ERROR iptables {' '.join(args)} -> {r.stderr.strip()}", flush=True)
+    return r
 
 
 def flush():
     out = ipt("-S", "DOCKER-USER").stdout
     for line in out.splitlines():
         if TAG in line and line.startswith("-A"):
-            ipt(*(["-D"] + line.split()[1:]))
+            ipt("-D", *shlex.split(line)[1:])  # shlex keeps quoted comments intact
     blocked.clear()
 
 
@@ -53,7 +57,8 @@ def block(ip, reason, sid):
 
 def mode():
     try:
-        return open(MODE).read().strip()
+        with open(MODE) as fh:
+            return fh.read().strip()
     except OSError:
         return "off"
 
@@ -69,6 +74,7 @@ def main():
     ino = os.fstat(f.fileno()).st_ino
     last_mode = mode()
     last_stats = 0.0
+    partial = ""
     while True:
         if blocked and time.time() - last_stats > 1.0:  # how many packets the firewall has eaten
             last_stats = time.time()
@@ -84,10 +90,16 @@ def main():
             else:
                 print("[ips] IPS ON - attack alerts will now be blocked", flush=True)
             last_mode = m
-        line = f.readline()
+        line = partial + f.readline()
+        partial = ""
+        if line and not line.endswith("\n"):  # Suricata is still writing this line: finish it later
+            partial = line
+            line = ""
         if not line:
             try:
                 if os.stat(EVE).st_ino != ino:
+                    f.close()
+                    partial = ""
                     f = open(EVE, "r", errors="replace")
                     ino = os.fstat(f.fileno()).st_ino
             except FileNotFoundError:

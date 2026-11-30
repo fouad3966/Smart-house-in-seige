@@ -39,6 +39,35 @@ def remaining_len(b, i):
         mult *= 128
 
 
+def parse_mqtt(first_byte, body, t, src_ip):
+    ptype = first_byte >> 4
+    try:
+        if ptype == 1:  # CONNECT
+            pname, i = mqtt_str(body, 0)
+            flags = body[i + 1]
+            i += 4
+            cid, i = mqtt_str(body, i)
+            user = pwd = None
+            if flags & 0x04:
+                _, i = mqtt_str(body, i); _, i = mqtt_str(body, i)
+            if flags & 0x80:
+                user, i = mqtt_str(body, i)
+            if flags & 0x40:
+                pwd, i = mqtt_str(body, i)
+            creds.append({"t": t, "src": src_ip, "client_id": cid, "user": user, "password": pwd})
+        elif ptype == 8:  # SUBSCRIBE (first topic)
+            topic, _ = mqtt_str(body, 2)
+            subs.append({"t": t, "src": src_ip, "topic": topic})
+        elif ptype == 3:  # PUBLISH
+            topic, i = mqtt_str(body, 0)
+            if first_byte & 0x06:
+                i += 2
+            if topic.endswith("/set"):
+                pubs.append({"t": t, "src": src_ip, "topic": topic, "msg": body[i:].decode(errors="replace")})
+    except (IndexError, ValueError):
+        pass
+
+
 for pkt in PcapReader(src):
     if IP not in pkt:
         continue
@@ -52,8 +81,10 @@ for pkt in PcapReader(src):
         t = pkt[TCP]
         syn_only = t.flags & 0x02 and not t.flags & 0x10
         if 1883 in (t.sport, t.dport):
-            handshake_noise = (t.flags & 0x02 or t.flags & 0x04) and not bytes(t.payload)
-            cat = "flood" if (handshake_noise and "172.30.0.66" in (ip.src, ip.dst)) else "mqtt"
+            handshake = (t.flags & 0x02 or t.flags & 0x04) and not bytes(t.payload)
+            # SYN / SYN-ACK / RST with the bot: flood candidate, decided per second below
+            # (the scan's single probe and the hijack's own handshake are not flood traffic)
+            cat = "synish" if (handshake and "172.30.0.66" in (ip.src, ip.dst)) else "mqtt"
             proto["TCP / MQTT"] += 1
         elif 23 in (t.sport, t.dport):
             cat = "telnet"
@@ -66,38 +97,15 @@ for pkt in PcapReader(src):
             proto["TCP / other ports"] += 1
         payload = bytes(t.payload)
         if payload and 1883 == t.dport:
-            ptype = payload[0] >> 4
-            try:
-                if ptype == 1:  # CONNECT
-                    rl, i = remaining_len(payload, 1)
-                    pname, i = mqtt_str(payload, i)
-                    flags = payload[i + 1]
-                    i += 4
-                    cid, i = mqtt_str(payload, i)
-                    user = pwd = None
-                    if flags & 0x04:
-                        _, i = mqtt_str(payload, i); _, i = mqtt_str(payload, i)
-                    if flags & 0x80:
-                        user, i = mqtt_str(payload, i)
-                    if flags & 0x40:
-                        pwd, i = mqtt_str(payload, i)
-                    creds.append({"t": round(ts - t0, 2), "src": ip.src, "client_id": cid, "user": user, "password": pwd})
-                elif ptype == 8:  # SUBSCRIBE
-                    rl, i = remaining_len(payload, 1)
-                    i += 2
-                    topic, i = mqtt_str(payload, i)
-                    subs.append({"t": round(ts - t0, 2), "src": ip.src, "topic": topic})
-                elif ptype == 3:  # PUBLISH
-                    rl, i = remaining_len(payload, 1)
-                    start = i
-                    topic, i = mqtt_str(payload, i)
-                    if payload[0] & 0x06:
-                        i += 2
-                    msg = payload[i:start + rl].decode(errors="replace")
-                    if topic.endswith("/set"):
-                        pubs.append({"t": round(ts - t0, 2), "src": ip.src, "topic": topic, "msg": msg})
-            except (IndexError, ValueError):
-                pass
+            # one TCP segment can carry several MQTT control packets: walk them all
+            i = 0
+            while i < len(payload):
+                try:
+                    rl, body = remaining_len(payload, i + 1)
+                except IndexError:
+                    break
+                parse_mqtt(payload[i], payload[body:body + rl], round(ts - t0, 2), ip.src)
+                i = body + rl
         if payload and 23 in (t.sport, t.dport):
             client = ip.src if t.dport == 23 else ip.dst
             key = (client, t.sport if t.dport == 23 else t.dport)
@@ -106,6 +114,11 @@ for pkt in PcapReader(src):
         proto["UDP"] += 1
     convs[tuple(sorted((ip.src, ip.dst)))] += 1
     io[sec][cat] += 1
+
+FLOOD_MIN = 50  # handshake packets per second with the bot before we call it a flood
+for sec, c in io.items():
+    k = c.pop("synish", 0)
+    c["flood" if k >= FLOOD_MIN else "mqtt"] += k
 
 secs = max(io) + 1 if io else 0
 cats = ["mqtt", "telnet", "scan", "flood", "other"]
@@ -117,6 +130,7 @@ result = {
     "conversations": [{"a": a, "b": b, "packets": c} for (a, b), c in convs.most_common(8)],
     "mqtt_credentials": creds[:12], "mqtt_subscriptions": subs[:12], "mqtt_commands": pubs[:12],
     "telnet_sessions": len(streams),
+    "telnet_logins": sum(1 for v in streams.values() if b"BusyBox" in v),  # sessions that reached a root shell
     "telnet_success_transcript": success.decode(errors="replace")[:1600],
 }
 json.dump(result, open(out, "w"), indent=1)

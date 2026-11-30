@@ -10,6 +10,7 @@ import asyncio
 import json
 import os
 import random
+import socket
 import threading
 import time
 from collections import defaultdict
@@ -32,11 +33,21 @@ state = {
 history = []  # last alerts (for late-joining browsers)
 
 
+_ctl = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  # commands to the ML sensor
+
+
+async def _send(ws, data):
+    try:
+        await ws.send_str(data)
+    except Exception:  # browser closed mid-send: just forget it
+        clients.discard(ws)
+
+
 def broadcast(obj):
     data = json.dumps(obj)
     for ws in list(clients):
         if not ws.closed:
-            asyncio.ensure_future(ws.send_str(data))
+            asyncio.ensure_future(_send(ws, data))
 
 
 def bcast_threadsafe(obj):
@@ -69,7 +80,8 @@ def on_message(c, u, m):
             return
     except ValueError:
         return
-    bcast_threadsafe({"type": "device", "topic": t, "devices": d})
+    snapshot = {k: dict(v) for k, v in d.items()}  # never hand the live dict to the asyncio thread
+    bcast_threadsafe({"type": "device", "topic": t, "devices": snapshot})
 
 
 def mqtt_thread():
@@ -97,7 +109,11 @@ class Udp(asyncio.DatagramProtocol):
         if t == "ml":
             state["ml"] = obj
         elif t == "block":
-            state.setdefault("blocked_hosts", []).append(obj["ip"])
+            hosts = state.setdefault("blocked_hosts", [])
+            if obj["ip"] not in hosts:
+                hosts.append(obj["ip"])
+            state["blocked"] += 1          # one IPS block action (host cut off by the gateway)
+            obj["blocked_total"] = state["blocked"]
         elif t == "dropstats":
             state["dropped_packets"] = obj["packets"]
         broadcast(obj)
@@ -107,6 +123,11 @@ class Udp(asyncio.DatagramProtocol):
 async def tail_eve():
     pending = defaultdict(lambda: {"n": 0})
     pos, inode = 0, None
+    try:  # monitor (re)started while Suricata keeps running: don't replay old alerts
+        st0 = os.stat(EVE)
+        pos, inode = st0.st_size, st0.st_ino
+    except FileNotFoundError:
+        pass
     last_flush = time.time()
     while True:
         try:
@@ -114,11 +135,17 @@ async def tail_eve():
             if st.st_ino != inode or st.st_size < pos:
                 inode, pos = st.st_ino, 0
             if st.st_size > pos:
-                with open(EVE, "r", errors="replace") as f:
+                with open(EVE, "rb") as f:
                     f.seek(pos)
                     chunk = f.read(4_000_000)
-                    pos = f.tell()
-                for line in chunk.splitlines():
+                # only consume complete lines; a line Suricata is still writing is read next time
+                end = chunk.rfind(b"\n")
+                if end < 0:
+                    chunk = b""
+                else:
+                    chunk = chunk[:end + 1]
+                    pos += end + 1
+                for line in chunk.decode(errors="replace").splitlines():
                     if '"event_type":"alert"' not in line and '"event_type": "alert"' not in line:
                         continue
                     try:
@@ -186,6 +213,14 @@ async def ips(request):
 
 
 async def reset(request):
+    # 1) abort any attack still running (and make the bot forget looted credentials)
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=2)) as s:
+            async with s.post(f"{ATTACKER}/stop") as r:
+                await r.read()
+    except Exception as e:
+        print("attacker stop failed:", e, flush=True)
+    await asyncio.sleep(0.3)
     mq.publish("home/door/lock/set", "LOCK")
     mq.publish("home/thermostat/set", "21")
     with open(MODE_FILE, "w") as f:
@@ -195,6 +230,12 @@ async def reset(request):
     broadcast({"type": "reset"})
     broadcast({"type": "ips", "mode": "off"})
     return web.json_response({"reset": True})
+
+
+async def ml_retrain(request):
+    # the ML sensor runs in the host network namespace = the bridge gateway 172.30.0.1
+    _ctl.sendto(b"retrain", ("172.30.0.1", 5006))
+    return web.json_response({"retrain": True})
 
 
 async def get_state(request):
@@ -229,6 +270,7 @@ async def main():
         web.post("/api/attack/{name}", attack),
         web.post("/api/ips/{mode}", ips),
         web.post("/api/reset", reset),
+        web.post("/api/ml/retrain", ml_retrain),
         web.get("/api/state", get_state),
         web.get("/", index),
         web.static("/", WEBSITE, show_index=False),

@@ -25,7 +25,8 @@ until [ -e /sys/class/net/br-iot ]; do echo "[lab] waiting for br-iot"; sleep 1;
 rm -f /var/log/suricata/eve.json
 echo "[lab] Suricata IDS on br-iot with $(grep -c '^alert' $LAB/active.rules) rules"
 suricata -c /etc/suricata/lab.yaml --af-packet=br-iot -k none \
-  --set af-packet.0.interface=br-iot --set unix-command.enabled=yes &
+  --set af-packet.0.interface=br-iot --set unix-command.enabled=yes \
+  --set "vars.address-groups.HOME_NET=[172.30.0.0/24]" &
 SPID=$!
 python3 -u /responder.py &
 RPID=$!

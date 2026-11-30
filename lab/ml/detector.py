@@ -23,6 +23,7 @@ from sklearn.ensemble import IsolationForest
 IFACE = os.environ.get("IFACE", "br-iot")
 MONITOR = (os.environ.get("MONITOR_HOST", "172.30.0.5"), 5005)
 LEARN = int(os.environ.get("LEARN_SECONDS", "30"))
+Z_THR = 6.0  # a feature more than 6 standard deviations from its baseline is anomalous
 BPF = "ip and not host 172.30.0.1 and not port 8080 and not port 9000 and not udp port 5005"
 
 FEATURES = ["pkts", "bytes", "syn", "rst", "dst_ports", "conv_pairs", "telnet", "mqtt", "other_ports", "avg_size"]
@@ -117,10 +118,25 @@ def main():
     threading.Thread(target=flow_pusher, daemon=True).start()
     print(f"[ml] sniffing {IFACE}; learning normal behaviour for {LEARN}s", flush=True)
 
+    retrain = threading.Event()
+
+    def control():  # POST /api/ml/retrain on the monitor sends "retrain" here (UDP 5006)
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind(("0.0.0.0", 5006))
+        while True:
+            if s.recv(64).strip() == b"retrain":
+                retrain.set()
+
+    threading.Thread(target=control, daemon=True).start()
+
     baseline, model, mu, sd, if_thr = [], None, None, None, None
     t_start = time.time()
     while True:
         time.sleep(1.0)
+        if retrain.is_set():  # e.g. the baseline was learned while an attack was running
+            retrain.clear()
+            baseline, model, t_start = [], None, time.time()
+            print(f"[ml] retrain requested: learning normal behaviour again for {LEARN}s", flush=True)
         with lock:
             w, win = win, new_window()
         x = vectorize(w)
@@ -146,10 +162,14 @@ def main():
         z = (x - mu) / sd
         top = int(np.argmax(z))
         zmax = float(z[top])
-        if_hit, z_hit = if_score > if_thr, zmax > 6.0
+        if_hit, z_hit = if_score > if_thr, zmax > Z_THR
         anomaly = if_hit or z_hit
-        # 0..100 "threat meter" combining both detectors
-        meter = float(min(100.0, max(0.0, (if_score - (if_thr - 0.1)) * 250) + max(0.0, zmax - 2) * 3))
+        # 0..100 "threat meter". s = how far past the decision boundary we are (0 = exactly on it),
+        # using the strongest of the two detectors. The meter is 40 exactly at the boundary, so the
+        # red dashed line at 40 on the dashboard IS the anomaly threshold:
+        #   normal  (s <= 0): 0..40        anomaly (s > 0): 40..100
+        s = max((if_score - if_thr) / 0.1, (zmax - Z_THR) / Z_THR)
+        meter = 40.0 * max(0.0, 1.0 + s) if s <= 0 else 40.0 + 60.0 * (1.0 - float(np.exp(-s)))
         msg = {"type": "ml", "phase": "detect", "if_score": round(if_score, 3), "if_threshold": round(if_thr, 3),
                "z_max": round(zmax, 1), "meter": round(meter, 1), "anomaly": bool(anomaly),
                "by": ("Isolation Forest + baseline" if if_hit and z_hit else "Isolation Forest" if if_hit else "baseline z-score" if z_hit else ""),

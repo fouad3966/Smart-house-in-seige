@@ -64,11 +64,12 @@ In the browser, press **`F`** for fullscreen. The top-right pill must say **● 
 | `→` / `Space` / `PgDn` | next slide (a presenter clicker works) |
 | `←` / `PgUp` | previous slide |
 | `F` · `L` · `H` | fullscreen · hide labels · help |
-| **On demo slides (10, 16, 17)** | |
+| **On demo slides (9, 10, 16, 17)** | |
 | `R` / `B` / `J` / `D` | Recon / Brute force / Hijack MQTT / SYN flood |
 | `A` | full kill chain (~45 s) |
 | `I` | IPS on/off |
-| `0` | reset the house |
+| `0` | reset the house (also stops a running attack) |
+| `M` | re-learn the ML baseline (30 s) |
 
 You can also use the buttons in the "Attack console" panel. Drag to rotate the 3D house, scroll to zoom.
 
@@ -77,7 +78,7 @@ With Wireshark installed in `C:\Program Files\Wireshark`, double-click:
 ```
 lab\wireshark-live.bat
 ```
-Wireshark opens and captures the smart-home network live. Try the filters `mqtt`, `mqtt.msgtype == 1`, `telnet`, `tcp.flags.syn==1 && tcp.flags.ack==0`. You can also open the recorded captures in `lab/captures/`.
+Wireshark opens and captures the smart-home network live. Try the filters `mqtt`, `mqtt.msgtype == 1`, `telnet`, `tcp.flags.syn==1 && tcp.flags.ack==0`. You can also open the recorded captures: `website/assets/captures/smart-home-attack.pcap` (attack with IPS off) and `lab/captures/run_ips.pcap` (IPS on).
 
 ### Step 6: stop
 ```powershell
@@ -125,7 +126,8 @@ The slide buttons call these; you can also use them from a terminal (`curl -X PO
 ```
 POST /api/attack/{recon|bruteforce|hijack|flood|full}
 POST /api/ips/{on|off}
-POST /api/reset
+POST /api/reset                 also stops a running attack
+POST /api/ml/retrain            ML sensor learns the baseline again (30 s)
 GET  /api/state
 WS   /ws            live JSON stream (flows, alerts, ML scores, device states)
 ```
@@ -137,7 +139,9 @@ WS   /ws            live JSON stream (flows, alerts, ML scores, device states)
 | Problem | Fix |
 |---|---|
 | Pill shows **SIMULATION** | the lab isn't reachable: run `docker compose -f lab/docker-compose.yml ps`; all 9 containers must be `Up`. Reload the page. |
-| `port 8080 is already allocated` | another program uses 8080: stop it, or change `"8080:8080"` in `lab/docker-compose.yml` to `"8081:8080"` and open http://localhost:8081 |
+| `port 8080 is already allocated` | another program uses 8080: stop it, or change `"127.0.0.1:8080:8080"` in `lab/docker-compose.yml` to `"127.0.0.1:8081:8080"` and open http://localhost:8081 |
+| Can't open the page from another computer / phone | by design: the lab is published on `127.0.0.1` only, so nobody on the classroom network can launch attacks. Present from the laptop running Docker |
+| The ML panel flags normal traffic | the baseline was learned while something abnormal happened: press `M` on a demo slide (re-learns for 30 s) |
 | `iot-suricata` keeps restarting | `docker logs iot-suricata`; make sure Docker is a Linux engine (not Windows containers) |
 | `exec /entry.sh: no such file` or `\r` errors | the `.sh` files got Windows line endings: `git config core.autocrlf false`, then clone again (`.gitattributes` normally prevents this) |
 | ML panel says "learning" forever | `docker logs iot-ml`; it needs normal MQTT traffic, so check the devices with `docker logs iot-thermostat` |
@@ -163,14 +167,14 @@ WS   /ws            live JSON stream (flows, alerts, ML scores, device states)
 │   ├── devices/device.py     ← thermostat, door lock, camera (Telnet!), plug
 │   ├── attacker/attacker.py  ← recon · brute force · MQTT hijack · SYN flood
 │   ├── suricata/
-│   │   ├── rules/ids.rules   ← our 10 detection rules
+│   │   ├── rules/ids.rules   ← our 12 detection rules
 │   │   ├── rules/ips.rules   ← inline "drop" variant (reference)
 │   │   ├── entrypoint.sh     ← starts Suricata on br-iot
 │   │   └── responder.py      ← IPS: alert → iptables DROP
 │   ├── ml/detector.py        ← Isolation Forest anomaly detector
 │   ├── monitor/monitor.py    ← home app + WebSocket + web server
 │   ├── tools/analyze_pcap.py ← Wireshark-style stats for the slides
-│   └── captures/             ← recorded runs (IDS and IPS)
+│   └── captures/             ← run_ips.pcap (IPS run); new recordings land here
 └── website/
     ├── index.html            ← the 23 slides
     ├── css/style.css
@@ -186,7 +190,7 @@ WS   /ws            live JSON stream (flows, alerts, ML scores, device states)
 ### Regenerating the evidence slides from a new capture
 ```powershell
 cd lab
-.\record.bat run_ids            # run the attack in the browser, then Ctrl+C
+.\record.bat run_ids            # run the attack in the browser, then Ctrl+C  (do the same for run_ips)
 docker run --rm -v "${PWD}\captures:/captures" -v "${PWD}\tools:/tools" -v "${PWD}\..\website\data:/out" iotlab-ml python /tools/analyze_pcap.py /captures/run_ids.pcap /out/evidence_ids.json
 cd ..\website\data
 python -c "import json;d={'ids':json.load(open('evidence_ids.json')),'ips':json.load(open('evidence_ips.json'))};open('evidence.js','w').write('window.EVIDENCE = '+json.dumps(d)+';')"

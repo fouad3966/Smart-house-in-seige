@@ -65,7 +65,10 @@ body.hide-labels #labels { opacity: 0; }
 
 /* ------------------------------------------------------------------ slides */
 #deck { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
-.slide { position: absolute; top: 70px; bottom: 46px; left: 4vw; width: 44vw; display: flex; flex-direction: column; justify-content: center;
+body.no3d { background: radial-gradient(ellipse at 70% 40%, #0b1a33 0%, #04060c 70%); }
+body.no3d #scene { display: none; }
+/* "safe center" + overflow: on a 1280x720 / 1366x768 projector dense slides scroll instead of being clipped */
+.slide { position: absolute; top: 70px; bottom: 46px; left: 4vw; width: 44vw; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; scrollbar-width: thin;
   opacity: 0; transform: translateX(-24px); transition: opacity .55s, transform .55s; pointer-events: none; }
 .slide.active { opacity: 1; transform: none; pointer-events: auto; }
 .slide.wide { width: 92vw; }

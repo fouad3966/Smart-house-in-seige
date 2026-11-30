@@ -7,5 +7,5 @@ Thumbs.db
 .DS_Store
 # new recordings stay local; the two reference runs are versioned
 lab/captures/*.pcap
-!lab/captures/run_ids.pcap
+# run_ids.pcap is the same file as website/assets/captures/smart-home-attack.pcap (kept there only)
 !lab/captures/run_ips.pcap

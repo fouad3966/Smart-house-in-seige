@@ -19,7 +19,7 @@ We built an isolated **smart home inside Docker** on Fouad's laptop and attack i
 | `iot-plug` | 172.30.0.24 | smart plug |
 | `iot-monitor` | 172.30.0.5 | the owner's phone app (a legit MQTT client), and it also **serves the website** at http://localhost:8080 |
 | `iot-attacker` | 172.30.0.66 | Mirai-like bot: recon → brute force → hijack → SYN flood |
-| `iot-suricata` | (gateway) | **Suricata 8.0.8** sniffing the home bridge `br-iot` with our 10 rules. In **IPS mode** each attack alert becomes an `iptables DROP` on the gateway |
+| `iot-suricata` | (gateway) | **Suricata 8.0.8** sniffing the home bridge `br-iot` with our 12 rules. In **IPS mode** each attack alert becomes an `iptables DROP` on the gateway |
 | `iot-ml` | (gateway) | **ML anomaly detector:** learns 30 s of normal traffic, then scores every second with Isolation Forest plus a per-feature baseline |
 
 The attack chain we show is the real **Mirai kill chain**:
@@ -27,9 +27,9 @@ The attack chain we show is the real **Mirai kill chain**:
 1. **Recon:** scan of 172.30.0.0/24. It finds Telnet on the camera.
 2. **Brute force:** tries Mirai's default passwords until `root:vizxv` works. It then runs Mirai's real `/bin/busybox ECCHI` check and reads the camera config, which leaks the MQTT password.
 3. **Hijack:** logs into the broker with the stolen password, subscribes to `#` (spies on the whole house), then publishes `UNLOCK` to the door and 35 °C to the heating.
-4. **DDoS:** a SYN flood on the broker (~2,500 packets/s, rate-limited).
+4. **DDoS:** a SYN flood on the broker (~2,500 SYN/s, rate-limited). The bot never completes the handshakes, so the broker is left with thousands of half-open connections.
 
-Everything was tested end to end. In IDS mode the door opens and all 10 Suricata rules fire. In IPS mode the attacker is blocked at its first Telnet packet, and the door stays locked.
+Everything was tested end to end. In IDS mode the door opens and every rule the scenario can trigger fires (11 of 12; the plug rule stays quiet because the attack never touches the plug). In IPS mode the attacker is blocked at its first Telnet packet, and the door stays locked.
 
 ### The one honest technical point you must know
 Suricata **detects** on the bridge. In **IPS mode**, a "responder" turns each alert into a firewall `DROP` rule within about 0.3 s (the *Suricata + active response* pattern, like fail2ban or a SOAR playbook). We tried true inline mode first (NFQUEUE), but Docker Desktop's VM kernel never delivered the queued bridge packets to Suricata. The inline version of the rules (`drop` action) is still in `lab/suricata/rules/ips.rules` and is what you would use on a real Linux gateway. If the professor asks, say exactly this. It shows we understand both models.
@@ -60,7 +60,8 @@ Suricata **detects** on the bridge. In **IPS mode**, a "responder" turns each al
 | `D` | SYN flood (DDoS) |
 | `A` | Full kill chain (all 4, about 45 s) |
 | `I` | IPS on/off |
-| `0` | Reset the house (door locked, IPS off, counters cleared) |
+| `0` | Reset the house: stops any running attack, door locked, IPS off, counters cleared |
+| `M` | Re-learn the ML baseline (30 s), if it was learned while something abnormal happened |
 
 You can also click the buttons in the "Attack console" panel. The mouse rotates and zooms the 3D house.
 
@@ -71,7 +72,7 @@ You can also click the buttons in the "Attack console" panel. The mouse rotates 
 1. **Install Wireshark once** (Npcap is already installed): https://www.wireshark.org/download.html. Untick "install Npcap" if it asks.
 2. Start the lab:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File "D:\3CS\IOT\project & presentation\lab\start.ps1"
+   powershell -ExecutionPolicy Bypass -File .\lab\start.ps1        # from the repo folder
    ```
    This starts Docker Desktop if needed, starts the lab, waits for the ML model to train, resets the house and opens http://localhost:8080.
 3. Check the top-right pill says **● LIVE LAB** in green. **SIMULATION** in orange means the lab isn't reachable (see §7).
@@ -82,7 +83,7 @@ You can also click the buttons in the "Attack console" panel. The mouse rotates 
 
 To stop everything afterwards:
 ```powershell
-docker compose -f "D:\3CS\IOT\project & presentation\lab\docker-compose.yml" down
+docker compose -f .\lab\docker-compose.yml down
 ```
 
 ---
@@ -168,7 +169,7 @@ Close with: *"And all this time Suricata was in IDS mode, so it only watched. Lo
 > ⏱ If time is short, press **`A`** (full chain) once and narrate over it (about 45 s) instead of the 4 separate keys.
 
 ### Slide 11: What Wireshark revealed (0:30)
-These tables come from **our own capture** (`lab/captures/run_ids.pcap`):
+These tables come from **our own capture** (`website/assets/captures/smart-home-attack.pcap`, the IDS run):
 - MQTT CONNECT from 172.30.0.66 with the password **`S3cretHome!` in clear**.
 - The `#` subscription and the **UNLOCK** / **35** commands from the attacker.
 - The **Follow TCP Stream** of the compromised camera: `root` / `vizxv`, BusyBox shell, `/bin/busybox ECCHI` (Mirai's signature), and `cat /etc/config/mqtt.conf` leaking the password.
@@ -194,13 +195,13 @@ These tables come from **our own capture** (`lab/captures/run_ids.pcap`):
 
 ### Slide 14: Tools (0:30)
 - Snort 3 (Cisco Talos), Suricata 8 (OISF, released July 2025, multi-threaded, Rust parsers, **native MQTT parser**), Zeek (a network security monitor with rich logs, not signature-first).
-- Our architecture (right card): Suricata 8.0.8 on bridge `br-iot` with 10 custom rules writing EVE JSON. IPS mode means active response with `iptables DROP` in about 0.3 s. The inline variant is in `ips.rules`.
+- Our architecture (right card): Suricata 8.0.8 on bridge `br-iot` with 12 custom rules writing EVE JSON. IPS mode means active response with `iptables DROP` in about 0.3 s. The inline variant is in `ips.rules`.
 
 ### Slide 15: Anatomy of a Suricata rule (0:40)
 - Walk the colours: **action** (alert/drop) · **protocol** (tcp, or an app layer like `mqtt`) · **header** (source → destination) · **options** (`content`, `flow`, `threshold`, `sid`).
 - The UNLOCK rule uses **MQTT app-layer keywords**: Suricata decodes MQTT itself, so we match the topic and the message, not raw bytes.
 - The SYN flood rule is **volumetric**: it counts packets (`threshold`) rather than matching content.
-- *"Our 10 rules cover every step of the kill chain."*
+- *"Our 12 rules cover every step of the kill chain, including any command to the door, the heating or the plug that doesn't come from the owner's app."*
 
 ### Slide 16: LIVE DEMO, Act 3: detection (0:40)
 No key to press: the alerts from Act 2 are already in the panel. Point at them:
@@ -219,7 +220,7 @@ What the audience sees:
 - After the first Telnet SYN during the scan, the alert *"IPS iptables DROP 172.30.0.66"* appears, the attacker label says **BLOCKED by IPS**, and red packets **burst on the shield**.
 - The terminal shows `connection ... failed (TimeoutError) - blocked?`, `broker unreachable`. The flood dies at the shield, and the "dropped pkts" counter climbs into the thousands.
 - **The door stays LOCKED.**
-- Point at the table on the slide (from our two recorded runs): **22 Telnet sessions → 0**, **1 attacker login → 0**, **2 malicious commands → 0**.
+- Point at the table on the slide (from our two recorded runs): **1 root shell → 0**, **1 attacker login → 0**, **2 malicious commands → 0**. If asked: in the IPS run one Telnet connection still opened, because the very first packet is what triggers the alert, but it never got past the login prompt.
 
 ### Slide 18: Limits (0:20)
 Pick 3 and say one sentence each:
@@ -273,7 +274,7 @@ Only shown if asked, or left on screen during Q&A.
 |---|---|
 | Pill shows **SIMULATION** instead of LIVE LAB | The lab isn't running. Run `lab\start.ps1` and reload the page. **If there's no time:** keep going. The simulation replays the same scenario (same alerts, same timings), so the demo still works. |
 | Docker won't start at all | Double-click `website\serve-offline.bat` (needs Python; it opens http://localhost:8000 in simulation mode). |
-| Wireshark won't open live | Open the recorded file instead: `lab\captures\run_ids.pcap` (attack in IDS mode) or `run_ips.pcap` (IPS run). The filters work the same. |
+| Wireshark won't open live | Open the recorded file instead: `website\assets\captures\smart-home-attack.pcap` (attack in IDS mode) or `lab\captures\run_ips.pcap` (IPS run). The filters work the same. |
 | The door is already open / the counters are messy | Press `0` (reset). |
 | The attacker stays blocked | IPS is still ON. Press `I` to turn it off (that removes the firewall rules), or `0`. |
 | The page is slow | Press `L` to hide the labels; close other apps; plug in the charger. |
@@ -284,7 +285,7 @@ Only shown if asked, or left on screen during Q&A.
 ## 8. Likely questions (prepare these)
 
 **Q: Is the lab realistic?**
-The software is real (Mosquitto 2, Suricata 8.0.8, real Mirai credential list, real Mirai `ECCHI` check, real SYN flood with Scapy). The devices are simulated in Python. The flood is rate-limited to about 2,500 pkt/s: a real botnet is millions of times bigger.
+The software is real (Mosquitto 2, Suricata 8.0.8, real Mirai credential list, real Mirai `ECCHI` check, real SYN flood with Scapy). The devices are simulated in Python. The flood is rate-limited to about 2,500 SYN/s (≈ 5,000 pkt/s with the broker's SYN-ACKs). Like a real flooder, the bot suppresses its own kernel's RST replies so the broker keeps the half-open connections. A real botnet is millions of times bigger.
 
 **Q: Is your IPS really inline?**
 No, and we say so: Suricata detects, and an automated responder pushes `iptables DROP` rules on the gateway (active response). We tested NFQUEUE inline mode, but Docker Desktop's VM kernel doesn't hand bridged packets to Suricata. `ips.rules` contains the inline `drop` rules for a real Linux gateway.
@@ -313,7 +314,7 @@ Everything runs in an isolated Docker network. The attacker script refuses any t
 **Challenge answers** (for the end):
 - Attacker IP: **172.30.0.66**
 - Camera password: **root / vizxv**
-- The door UNLOCK command: at about **68.6 s** into `smart-home-attack.pcap` (`mqtt.topic contains "lock"`)
+- The door UNLOCK command: at about **27.3 s** into `smart-home-attack.pcap` (`mqtt.topic contains "lock"`)
 
 ---
 
@@ -337,11 +338,11 @@ project & presentation/
     ├── docker-compose.yml
     ├── devices/device.py      ← thermostat, lock, camera (weak Telnet), plug
     ├── attacker/attacker.py   ← recon / bruteforce / hijack / flood
-    ├── suricata/rules/ids.rules  ← our 10 detection rules
+    ├── suricata/rules/ids.rules  ← our 12 detection rules
     ├── suricata/rules/ips.rules  ← inline "drop" variant
     ├── suricata/responder.py  ← IPS active response (alert → iptables DROP)
     ├── ml/detector.py         ← Isolation Forest anomaly detector
     ├── monitor/monitor.py     ← home app + WebSocket + web server
     ├── tools/analyze_pcap.py  ← Wireshark-style stats → website evidence
-    └── captures/              ← run_ids.pcap, run_ips.pcap
+    └── captures/              ← run_ips.pcap (the IDS run is website/assets/captures/smart-home-attack.pcap)
 ```

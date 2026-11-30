@@ -118,7 +118,8 @@ services:
     hostname: home-app
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      # localhost only: nobody else on the classroom Wi-Fi can launch attacks or toggle the firewall
+      - "127.0.0.1:8080:8080"
     volumes:
       - suricata-logs:/suricata:ro
       - shared:/shared

@@ -1,6 +1,7 @@
 # ============================================================================
 #  IoT Lab - DETECTION rules (action: alert)   -- always loaded
 #  Written for Suricata 8. Each rule maps to one step of the Mirai-style kill chain.
+#  $HOME_NET is set to 172.30.0.0/24 (the smart-home bridge) in entrypoint.sh.
 # ============================================================================
 
 # ---- Reconnaissance ---------------------------------------------------------
@@ -15,8 +16,12 @@ alert tcp $HOME_NET 23 -> any any (msg:"IOTLAB Credential leak - MQTT password r
 
 # ---- MQTT abuse -------------------------------------------------------------
 alert mqtt any any -> any any (msg:"IOTLAB MQTT credentials sent in cleartext (no TLS)"; mqtt.connect.flags:username,password; threshold: type limit, track by_src, count 1, seconds 600; classtype:policy-violation; sid:1000007; rev:1;)
-alert mqtt any any -> any any (msg:"IOTLAB MQTT wildcard # subscription - eavesdropping"; mqtt.subscribe.topic; content:"#"; classtype:attempted-recon; sid:1000008; rev:1;)
-alert mqtt !172.30.0.5 any -> any any (msg:"IOTLAB MQTT door UNLOCK command from a non-app client"; mqtt.publish.topic; content:"home/door/lock/set"; mqtt.publish.message; content:"UNLOCK"; nocase; classtype:attempted-admin; sid:1000009; rev:1;)
+# bsize:1 = the topic is exactly "#" (everything). A scoped subscription such as home/camera/# is legitimate.
+alert mqtt any any -> any any (msg:"IOTLAB MQTT wildcard # subscription - eavesdropping"; mqtt.subscribe.topic; content:"#"; bsize:1; classtype:attempted-recon; sid:1000008; rev:2;)
+# bsize = exact topic length, so only this exact command topic matches. Only the owner's app (172.30.0.5) may send commands.
+alert mqtt !172.30.0.5 any -> any any (msg:"IOTLAB MQTT door UNLOCK command from a non-app client"; mqtt.publish.topic; content:"home/door/lock/set"; bsize:18; mqtt.publish.message; content:"UNLOCK"; nocase; classtype:attempted-admin; sid:1000009; rev:2;)
+alert mqtt !172.30.0.5 any -> any any (msg:"IOTLAB MQTT heating setpoint changed by a non-app client"; mqtt.publish.topic; content:"home/thermostat/set"; bsize:19; classtype:attempted-admin; sid:1000011; rev:1;)
+alert mqtt !172.30.0.5 any -> any any (msg:"IOTLAB MQTT smart plug switched by a non-app client"; mqtt.publish.topic; content:"home/plug/set"; bsize:13; classtype:attempted-admin; sid:1000012; rev:1;)
 
 # ---- DDoS -------------------------------------------------------------------
 alert tcp any any -> $HOME_NET 1883 (msg:"IOTLAB DDoS - SYN flood against the MQTT broker"; flow:stateless; flags:S,12; threshold: type both, track by_dst, count 200, seconds 2; classtype:attempted-dos; sid:1000010; rev:1;)
