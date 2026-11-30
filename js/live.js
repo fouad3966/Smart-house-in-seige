@@ -27,7 +27,16 @@ export class Live {
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     let opened = false;
     const fallback = setTimeout(() => { if (!opened) { ws.close(); this.startSim('lab not reachable'); } }, 2500);
-    ws.onopen = () => { opened = true; clearTimeout(fallback); this.setMode('live'); };
+    ws.onopen = () => {
+      opened = true; clearTimeout(fallback);
+      if (this.sim) { // the lab came back: drop the simulation so the buttons drive the REAL lab again
+        this.sim.stop(); this.sim = null;
+        clearInterval(this.retry); this.retry = null;
+        $('#atk-feed').innerHTML = ''; $('#alert-feed').innerHTML = '';
+        this.attackerBlocked = false;
+      }
+      this.setMode('live');
+    };
     ws.onmessage = (e) => this.handle(JSON.parse(e.data));
     ws.onclose = () => {
       clearTimeout(fallback);
@@ -59,6 +68,12 @@ export class Live {
     if (this.sim) return;
     this.setMode('sim', why);
     this.sim = new Sim((m) => this.handle(m));
+    // keep looking for the lab (e.g. page opened while Docker was still starting): switch to LIVE as soon as it answers
+    if (location.protocol !== 'file:' && !this.retry) {
+      this.retry = setInterval(() => {
+        if (this.sim && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) this.connect();
+      }, 4000);
+    }
   }
 
   // ------------------------------------------------------------------ message handling
@@ -252,8 +267,13 @@ class Sim {
     this.ips = false; this.blocked = false; this.busy = false; this.alerts = 0; this.blk = 0;
     this.temp = 21; this.target = 21; this.lock = 'LOCKED'; this.plug = 'ON'; this.t0 = Date.now();
     this.extra = null; // traffic features injected by attacks
-    setInterval(() => this.normal(), 250);
-    setInterval(() => this.mlTick(), 1000);
+    this.timers = [setInterval(() => this.normal(), 250), setInterval(() => this.mlTick(), 1000)];
+  }
+
+  stop() {
+    this.timers.forEach(clearInterval);
+    this.gen = (this.gen || 0) + 1; // abort any scripted attack still running
+    this.emit = () => {};           // and silence it
   }
 
   api(path) {
