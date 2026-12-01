@@ -20,7 +20,13 @@ if (-not (Test-Docker)) {
 
 Write-Host "Building and starting the lab (first time takes a few minutes)..." -ForegroundColor Cyan
 cmd /c "docker compose up -d --build 2>&1"
-if ($LASTEXITCODE -ne 0) { Write-Host "docker compose failed - see the output above." -ForegroundColor Red; exit 1 }
+if ($LASTEXITCODE -ne 0) {
+  # Offline (e.g. in the classroom), --build may fail while checking Docker Hub for base images.
+  # The images are already built on this laptop, so just start them.
+  Write-Host "Build step failed (no Internet?) - starting the already-built lab instead..." -ForegroundColor Yellow
+  cmd /c "docker compose up -d 2>&1"
+  if ($LASTEXITCODE -ne 0) { Write-Host "docker compose failed - see the output above." -ForegroundColor Red; exit 1 }
+}
 
 # Ask the lab itself whether the ML model is ready (robust to container restarts and old logs)
 Write-Host "Waiting for the ML sensor to learn the baseline (~30 s)..." -ForegroundColor Cyan

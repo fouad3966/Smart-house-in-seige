@@ -2,7 +2,8 @@
 # Linux / macOS: start the IoT lab and print the presentation URL.
 set -e
 cd "$(dirname "$0")"
-docker compose up -d --build
+# offline, --build may fail while checking Docker Hub: fall back to the already-built images
+docker compose up -d --build || { echo "Build step failed (no Internet?) - starting the already-built lab"; docker compose up -d; }
 echo "Waiting for the ML sensor to learn the baseline (~30 s)..."
 ready=""
 for _ in $(seq 1 60); do               # 60 x 3 s = 3 min max

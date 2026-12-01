@@ -81,7 +81,7 @@ A web page isn't allowed to start programs by itself, so the button asks a tiny 
 ```powershell
 powershell -ExecutionPolicy Bypass -WindowStyle Hidden -File .\lab\wireshark-helper.ps1
 ```
-Fallback: if the helper isn't running, the button tries an `iotlab-wireshark:` link, which works after running `lab\install-wireshark-button.ps1` once (per-user, no admin; undo with `-Uninstall`; the browser asks for confirmation the first time). Clicking the button writes `[wireshark] …` in the attacker terminal, so you can see the click was received.
+**Recommended, once per PC:** run `powershell -ExecutionPolicy Bypass -File .\lab\install-wireshark-button.ps1`. It makes the helper **start automatically at every Windows login** (a shortcut in your Startup folder), so the button keeps working even when Docker brings the lab back by itself after a reboot. It also registers an `iotlab-wireshark:` link as a fallback, used when the helper isn't running (the browser asks for confirmation the first time). Everything is per-user, needs no admin rights, and is removed with `-Uninstall`. Clicking the button writes `[wireshark] …` in the attacker terminal, so you can see the click was received.
 
 Wireshark opens and captures the smart-home network live. Try the filters `mqtt`, `mqtt.msgtype == 1`, `telnet`, `tcp.flags.syn==1 && tcp.flags.ack==0`. You can also open the recorded captures: `website/assets/captures/smart-home-attack.pcap` (attack with IPS off) and `lab/captures/run_ips.pcap` (IPS on).
 
