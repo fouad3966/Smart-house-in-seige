@@ -1,5 +1,5 @@
 import { Scene3D } from './scene.js';
-import { Live } from './live.js';
+import { Live, HOSTED } from './live.js';
 import { renderEvidence, IForestDemo } from './charts.js';
 
 const SPEAKERS = {
@@ -108,6 +108,10 @@ function wsNote(msg, level) {
   el.prepend(d);
 }
 async function openWireshark() {
+  if (HOSTED) {
+    wsNote('live Wireshark needs the Docker lab on your PC (see the README on GitHub) - here you can download the recorded .pcap on slide 11', 'try');
+    return;
+  }
   try {
     await fetch('http://127.0.0.1:8091/open', { mode: 'no-cors', cache: 'no-store' });
     wsNote('opening live capture… (check the taskbar if the window stays behind)', 'start');
@@ -129,6 +133,15 @@ document.querySelectorAll('.wcopy').forEach(btn => btn.addEventListener('click',
   btn.textContent = '✓'; btn.classList.add('ok');
   setTimeout(() => { btn.textContent = '⧉'; btn.classList.remove('ok'); }, 1200);
 }));
+
+// online copy: explain once that this is a replay of the lab
+if (HOSTED) {
+  const note = document.getElementById('hosted-note');
+  const hide = () => note.classList.remove('on');
+  setTimeout(() => note.classList.add('on'), 1200);
+  setTimeout(hide, 16000);
+  document.getElementById('hosted-close').addEventListener('click', hide);
+}
 
 // lazy YouTube embeds (no network call until clicked)
 document.querySelectorAll('.video[data-yt]').forEach(v => {
