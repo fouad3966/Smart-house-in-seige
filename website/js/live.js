@@ -2,6 +2,9 @@
 // If the lab is not reachable (file:// or server down) a faithful SIMULATION of the
 // same scenario runs instead, so the presentation never breaks.
 
+// true when the page is served from the Internet (GitHub Pages...) rather than by the local lab
+export const HOSTED = !['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
+
 const IP2NODE = {
   '172.30.0.5': 'app', '172.30.0.10': 'hub', '172.30.0.21': 'thermostat', '172.30.0.22': 'doorlock',
   '172.30.0.23': 'camera', '172.30.0.24': 'plug', '172.30.0.66': 'attacker',
@@ -24,6 +27,8 @@ export class Live {
   // ------------------------------------------------------------------ transport
   connect() {
     if (location.protocol === 'file:') return this.startSim('opened from disk');
+    // Hosted copy (e.g. GitHub Pages): there is no lab behind this server, go straight to the replay
+    if (HOSTED) return this.startSim('hosted online - the Docker lab only runs locally');
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     let opened = false;
     const fallback = setTimeout(() => { if (!opened) { ws.close(); this.startSim('lab not reachable'); } }, 2500);
@@ -60,7 +65,7 @@ export class Live {
     this.mode = m;
     const p = $('#mode-pill');
     p.className = 'pill ' + (m === 'live' ? 'live' : m === 'sim' ? 'sim' : '');
-    p.textContent = m === 'live' ? 'LIVE LAB' : m === 'sim' ? 'SIMULATION' : m.toUpperCase();
+    p.textContent = m === 'live' ? 'LIVE LAB' : m === 'sim' ? (HOSTED ? 'ONLINE REPLAY' : 'SIMULATION') : m.toUpperCase();
     p.title = m === 'sim' ? `Simulated replay (${why}). Start the Docker lab and open http://localhost:8080 for the real thing.` : 'Connected to the Docker lab';
   }
 
@@ -69,7 +74,7 @@ export class Live {
     this.setMode('sim', why);
     this.sim = new Sim((m) => this.handle(m));
     // keep looking for the lab (e.g. page opened while Docker was still starting): switch to LIVE as soon as it answers
-    if (location.protocol !== 'file:' && !this.retry) {
+    if (location.protocol !== 'file:' && !HOSTED && !this.retry) {
       this.retry = setInterval(() => {
         if (this.sim && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) this.connect();
       }, 4000);
