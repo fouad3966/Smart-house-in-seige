@@ -1,0 +1,11 @@
+
+===================================================================
+Protocol Hierarchy Statistics
+Filter: frame.time_relative < 15
+
+frame                                    frames:89 bytes:7796
+  eth                                    frames:89 bytes:7796
+    ip                                   frames:89 bytes:7796
+      tcp                                frames:89 bytes:7796
+        mqtt                             frames:43 bytes:4744
+===================================================================

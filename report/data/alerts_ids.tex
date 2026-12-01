@@ -1,0 +1,11 @@
+5.2 & 1000007 & MQTT credentials sent in cleartext (no TLS) & \texttt{172.30.0.21} $\rightarrow$ \texttt{172.30.0.10:1883} & 2 \\
+15.8 & 1000002 & Telnet connection to an IoT device (Mirai vector) & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:23} & 1 \\
+16.3 & 1000001 & Recon - TCP port scan against the IoT subnet & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.22:23} & 1 \\
+20.4 & 1000003 & Telnet brute force - repeated Login incorrect & \texttt{172.30.0.23} $\rightarrow$ \texttt{172.30.0.66:35022} & 1 \\
+28.3 & 1000005 & Mirai signature - /bin/busybox ECCHI check & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.23:23} & 1 \\
+28.3 & 1000004 & Telnet login SUCCESS - BusyBox root shell on IoT device & \texttt{172.30.0.23} $\rightarrow$ \texttt{172.30.0.66:40866} & 1 \\
+28.3 & 1000006 & Credential leak - MQTT password read from device config & \texttt{172.30.0.23} $\rightarrow$ \texttt{172.30.0.66:40866} & 1 \\
+30.8 & 1000008 & MQTT wildcard \# subscription - eavesdropping & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 1 \\
+36.8 & 1000009 & MQTT door UNLOCK command from a non-app client & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 2 \\
+36.8 & 1000011 & MQTT heating setpoint changed by a non-app client & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 3 \\
+41.5 & 1000010 & DDoS - SYN flood against the MQTT broker & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 6 \\

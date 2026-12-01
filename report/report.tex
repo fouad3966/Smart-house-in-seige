@@ -1,0 +1,1194 @@
+% =====================================================================
+%  Smart Home Under Siege - IoT Intrusion Detection (IDS/IPS, anomaly
+%  detection and traffic analysis with Wireshark) - Project report
+%  Compile with XeLaTeX (twice, for the table of contents):
+%     xelatex report.tex && xelatex report.tex
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------- fonts & layout
+\usepackage{fontspec}
+\setmainfont{Segoe UI}[BoldFont={Segoe UI Bold},ItalicFont={Segoe UI Italic},BoldItalicFont={Segoe UI Bold Italic}]
+\setmonofont{Consolas}[Scale=0.92]
+\newfontfamily\headfont{Segoe UI Semibold}
+\usepackage[a4paper,top=2.3cm,bottom=2.3cm,left=2.2cm,right=2.2cm,headheight=15pt]{geometry}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage{graphicx,booktabs,tabularx,array,multirow,enumitem,float,caption,subcaption,multicol,fancyhdr,titlesec,ragged2e}
+\usepackage[most]{tcolorbox}
+\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\usepackage{tikz}\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds,calc,shadows}
+\usepackage{xltabular}
+\usepackage{fvextra}
+\fvset{breaklines=true,breakanywhere=true}
+\usepackage{fontawesome5}
+\usepackage[hyphens]{url}
+\usepackage[colorlinks=true,linkcolor=accentblue,urlcolor=accentblue,citecolor=accentblue,pdftitle={Smart Home Under Siege - IoT Intrusion Detection},pdfauthor={Rabahi Mohamed Fouad, Saidane Mohamed Elamine, Bensalah Merwane, Feraoun Mohammed Ali}]{hyperref}
+\graphicspath{{figures/}}
+
+% ---------------------------------------------------------------- palette (same as the presentation)
+\definecolor{ink}{HTML}{0B1222}
+\definecolor{inkb}{HTML}{14203A}
+\definecolor{accentcyan}{HTML}{0EA5C6}
+\definecolor{accentblue}{HTML}{2F6FDB}
+\definecolor{accentred}{HTML}{E1294B}
+\definecolor{accentamber}{HTML}{E39400}
+\definecolor{accentgreen}{HTML}{14A672}
+\definecolor{accentviolet}{HTML}{7C5CE0}
+\definecolor{accentyellow}{HTML}{C9A400}
+\definecolor{accentpink}{HTML}{E0478A}
+\definecolor{codebg}{HTML}{EEF2F8}
+\definecolor{termbg}{HTML}{0F1626}
+\definecolor{termfg}{HTML}{D6E2FF}
+\definecolor{wsclient}{HTML}{B8121B}
+\definecolor{wsserver}{HTML}{1A3FB5}
+\definecolor{hlred}{HTML}{FF3B5C}
+\definecolor{rowgray}{HTML}{F4F6FA}
+
+% ---------------------------------------------------------------- headings
+\titleformat{\section}{\headfont\LARGE\color{ink}}{\colorbox{accentblue}{\color{white}\makebox[1.25em]{\thesection}}}{0.6em}{}[\vspace{-0.4em}{\color{accentblue}\rule{\linewidth}{1.2pt}}]
+\titleformat{\subsection}{\headfont\Large\color{inkb}}{\color{accentblue}\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\headfont\large\color{inkb}}{\color{accentcyan}\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.2em}{0.9em}
+\setcounter{tocdepth}{2}
+\newcommand{\sectionbreak}{\clearpage}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{gray}\headfont Smart Home Under Siege}
+\fancyhead[R]{\small\color{gray}IoT Intrusion Detection — IDS / IPS, anomaly detection \& Wireshark}
+\fancyfoot[C]{\small\color{gray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}\renewcommand{\headrule}{{\color{gray!40}\hrule width\headwidth height\headrulewidth}}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\captionsetup{font=small,labelfont={bf,color=accentblue},skip=5pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+% ---------------------------------------------------------------- helpers
+\newcommand{\filt}[1]{\colorbox{codebg}{\texttt{\detokenize{#1}}}}
+\newcommand{\ip}[1]{\texttt{#1}}
+\newcommand{\kbd}[1]{\tikz[baseline=(k.base)]\node[draw=gray!60,fill=gray!8,rounded corners=2pt,inner sep=1.5pt,font=\ttfamily\small](k){#1};}
+\newcommand{\hlt}[1]{\colorbox{hlred!22}{#1}}
+\newtcolorbox{keybox}[1][]{enhanced,breakable,colback=accentblue!5,colframe=accentblue,boxrule=0pt,leftrule=3pt,arc=2pt,left=8pt,right=8pt,top=5pt,bottom=5pt,fonttitle=\headfont\bfseries,coltitle=accentblue,attach title to upper={\ },#1}
+\newtcolorbox{resultbox}[1][]{enhanced,breakable,colback=accentgreen!6,colframe=accentgreen,boxrule=0pt,leftrule=3pt,arc=2pt,left=8pt,right=8pt,top=5pt,bottom=5pt,#1}
+\newtcolorbox{warnbox}[1][]{enhanced,breakable,colback=accentamber!8,colframe=accentamber,boxrule=0pt,leftrule=3pt,arc=2pt,left=8pt,right=8pt,top=5pt,bottom=5pt,#1}
+\newtcolorbox{termbox}[1][]{enhanced,breakable,colback=termbg,colupper=termfg,colframe=termbg,arc=3pt,boxrule=0pt,left=8pt,right=8pt,top=6pt,bottom=6pt,fontupper=\ttfamily\footnotesize,title={#1},fonttitle=\headfont\small,coltitle=white,colbacktitle=inkb,attach boxed title to top left={xshift=6pt,yshift=-2pt},boxed title style={arc=2pt,boxrule=0pt}}
+\newtcolorbox{followbox}[1][]{enhanced,breakable,colback=white,colframe=gray!45,arc=3pt,boxrule=0.6pt,left=8pt,right=8pt,top=6pt,bottom=6pt,fontupper=\ttfamily\footnotesize,title={#1},fonttitle=\headfont\small,coltitle=ink,colbacktitle=gray!12}
+% Wireshark screenshot card: [colour]{title}{filter}{file}{what it shows}
+\newcommand{\wsshot}[5]{%
+\begin{tcolorbox}[enhanced,breakable=false,colback=white,colframe=#1,boxrule=0.8pt,arc=3pt,left=4pt,right=4pt,top=4pt,bottom=4pt,
+  title={\faSearch\enspace #2},fonttitle=\headfont,coltitle=white,colbacktitle=#1]
+\textbf{Display filter:}\ \filt{#3}\par\smallskip
+\includegraphics[width=\linewidth]{wireshark/#4}\par\smallskip
+{\small #5}
+\end{tcolorbox}}
+\newcommand{\slideimg}[2][\linewidth]{\includegraphics[width=#1,trim=0 0 0 62,clip]{slides/#2}}
+
+\begin{document}
+% =====================================================================  TITLE PAGE
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[ink] (current page.north west) rectangle ([yshift=-11.5cm]current page.north east);
+  \fill[accentblue] ([yshift=-11.5cm]current page.north west) rectangle ([yshift=-11.8cm]current page.north east);
+  % stylised network
+  \begin{scope}[shift={([xshift=-5.2cm,yshift=-5.6cm]current page.north east)}]
+    \foreach \a/\r in {0/2.2,60/2.4,120/2.0,180/2.3,240/2.1,300/2.4}{\draw[accentcyan!70,line width=0.6pt] (0,0) -- (\a:\r); \fill[accentcyan] (\a:\r) circle (3.2pt);}
+    \draw[accentred,dashed,line width=0.8pt] (3.6,2.6) -- (0.25,0.25); \fill[accentred] (3.6,2.6) circle (5pt);
+    \node[accentred!80,font=\ttfamily\scriptsize] at (3.6,3.05) {172.30.0.66};
+    \fill[accentcyan!20] (0,0) circle (0.55); \fill[accentcyan] (0,0) circle (0.28);
+    \draw[accentblue!80,line width=1pt] (0,0) circle (2.9);
+  \end{scope}
+  \node[anchor=north west,text=accentcyan,font=\headfont\large] at ([xshift=2cm,yshift=-2.3cm]current page.north west) {IoT SECURITY · MASTER 2 — INTERNET OF THINGS};
+  \node[anchor=north west,text=white,font=\headfont\fontsize{38}{44}\selectfont,align=left] at ([xshift=2cm,yshift=-3.3cm]current page.north west) {Smart Home\\[-2pt]Under Siege};
+  \node[anchor=north west,text=white!85,font=\Large,align=left,text width=10.5cm] at ([xshift=2cm,yshift=-6.9cm]current page.north west)
+    {IoT Intrusion Detection: IDS/IPS, anomaly detection and traffic analysis with Wireshark};
+  \node[anchor=north west,text=white!65,font=\large] at ([xshift=2cm,yshift=-9.4cm]current page.north west) {Project report — presentation \& live simulation};
+\end{tikzpicture}
+\vspace*{11.3cm}
+
+\begin{center}
+\begin{tcolorbox}[enhanced,width=13cm,colback=white,colframe=accentblue!40,arc=4pt,boxrule=0.6pt,halign=center]
+{\headfont\large Team members}\par\medskip
+\begin{tabular}{c c}
+Rabahi Mohamed Fouad & Saidane Mohamed Elamine\\
+Bensalah Merwane & Feraoun Mohammed Ali
+\end{tabular}
+\end{tcolorbox}
+\vspace{0.8cm}
+
+\begin{tabularx}{14cm}{@{}>{\color{gray}\small}l Y@{}}
+Course & Internet of Things (IoT) — security of IoT technologies and communication protocols\\
+Topic & IoT Intrusion Detection: IDS/IPS, anomaly detection and traffic analysis with Wireshark\\
+Deliverables & Interactive 3D presentation (website), live Docker simulation, this report\\
+Online presentation & \url{https://fouad3966.github.io/Smart-house-in-seige/}\\
+Source code & \url{https://github.com/fouad3966/Smart-house-in-seige}\\
+Date & December 2026
+\end{tabularx}
+\end{center}
+\vfill
+{\small\color{gray}All attacks described in this report were executed exclusively inside an isolated Docker network (\texttt{172.30.0.0/24}) on the authors' own laptop, for educational purposes.}
+\end{titlepage}
+
+% =====================================================================  ABSTRACT + TOC
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+Connected devices are now counted in tens of billions, most of them cheap, rarely updated and impossible to protect with host software. This project studies how such devices are attacked and how the attacks can be \emph{seen}, \emph{detected} and \emph{stopped} from the network. We built a complete, reproducible smart-home laboratory with Docker: an MQTT broker (Eclipse Mosquitto), four simulated devices (thermostat, door lock, IP camera, smart plug), a Mirai-like attacker, the Suricata~8 network IDS with twelve custom rules, an automated intrusion-prevention responder, and an unsupervised machine-learning anomaly detector based on Isolation Forest and per-feature baselines. A web-based 3D presentation is connected live to the lab, and Wireshark is used to analyse the traffic.
+
+In the recorded reference run, the attacker scanned the network, brute-forced the camera's Telnet login with a real entry of Mirai's credential list (\texttt{root/vizxv}), stole the MQTT password stored in clear text on the camera, spied on every topic, unlocked the front door, raised the heating to 35\,°C and flooded the broker with \textbf{21\,000} SYN packets (peak \textbf{3\,395 packets/s}, 530× the normal rate). In IDS mode Suricata raised an alert for \textbf{every step} of the kill chain (11 distinct signatures) and the anomaly detector flagged the scan, the brute force and the flood within about one second, without any signature. In IPS mode the attacker was cut off \textbf{about 80\,ms} after its first Telnet packet: \textbf{21\,056} malicious packets were dropped, no shell was obtained, no command reached the house, and the door stayed locked. The report documents the design, every tool and data source, every file of the project, the results with Wireshark evidence, the limitations we found, and the state of the art. The presentation can be viewed online at \url{https://fouad3966.github.io/Smart-house-in-seige/}.
+
+\vspace{0.4cm}
+\begin{tcolorbox}[colback=rowgray,colframe=rowgray,arc=3pt]
+\small\textbf{Keywords:} IoT security, intrusion detection system (IDS), intrusion prevention system (IPS), Suricata, MQTT, Mirai, Telnet brute force, SYN flood, anomaly detection, Isolation Forest, Wireshark, Docker.
+\end{tcolorbox}
+
+\newpage
+\tableofcontents
+\newpage
+
+% =====================================================================  1 INTRODUCTION
+\section{Introduction and objectives}
+
+\subsection{Context}
+The course asked each team to present one security theme of IoT technologies and protocols, covering four aspects: the \textbf{operating principles}, the \textbf{main vulnerabilities}, the \textbf{attack scenarios} and the \textbf{protection mechanisms}, with a \textbf{practical demonstration or case study} strongly encouraged. Our theme was \emph{IoT Intrusion Detection: IDS/IPS, anomaly detection and traffic analysis with Wireshark}.
+
+Rather than describing attacks only on slides, we chose to \textbf{build a smart home and attack it live}, then show how the same attack is observed with Wireshark, detected by an IDS, blocked by an IPS and recognised by machine learning. The whole presentation is a website whose 3D scene and dashboards are driven by the real traffic of the lab.
+
+\subsection{Objectives}
+\begin{enumerate}[label=\textbf{O\arabic*.}]
+  \item Explain how IDS and IPS work (signature, anomaly and stateful-protocol detection; passive vs.\ inline placement).
+  \item Show the main weaknesses of IoT devices and protocols on a realistic target.
+  \item Reproduce a real-world attack scenario: the Mirai kill chain (scan, brute force, abuse, DDoS).
+  \item Analyse the attack traffic with Wireshark and extract evidence.
+  \item Detect every step automatically with a signature IDS (Suricata) and an unsupervised anomaly detector.
+  \item Prevent the attack automatically (IPS) and measure the effect.
+  \item Situate the work in the state of the art and in the current regulation.
+\end{enumerate}
+
+\subsection{How the requirements are covered}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{>{\bfseries}P{3.6cm} Y P{3.3cm}}
+\toprule
+Requirement & Where it is covered & Report section\\\midrule
+Operating principles & IDS/IPS taxonomy, detection methods, placement, tools, Isolation Forest & §\ref{sec:background}, §\ref{sec:idsips}\\
+Main vulnerabilities & OWASP IoT Top 10, weak protocols, the lab's deliberate weaknesses & §\ref{sec:vulns}, §\ref{sec:weak}\\
+Attack scenarios & Mirai kill chain, real incidents, the four implemented attack stages & §\ref{sec:incidents}, §\ref{sec:attacker}\\
+Protection mechanisms & Suricata rules, IPS responder, ML detector, defence in depth, regulation & §\ref{sec:suricata}–§\ref{sec:ml}, §\ref{sec:defence}\\
+Practical demonstration & Docker lab, live 3D presentation (also online), Wireshark analysis, recorded results & §\ref{sec:lab}–§\ref{sec:results}\\
+State of the art & Datasets, models, deployment trends, open problems & §\ref{sec:sota}\\
+\bottomrule
+\end{tabularx}
+\caption{Mapping between the assignment and this report. A detailed verification checklist is given in Appendix~\ref{app:checklist}.}
+\end{table}
+
+% =====================================================================  2 BACKGROUND
+\clearpage
+\section{Background: IoT and its threats}\label{sec:background}
+
+\subsection{The IoT landscape}
+IoT Analytics expected \textbf{21.1 billion} connected IoT devices by the end of 2025, growing to 39 billion in 2030~\cite{iotanalytics}. These devices share characteristics that make them attractive targets:
+\begin{itemize}
+  \item \textbf{always on and always connected}, often directly reachable or reachable through a home router;
+  \item \textbf{constrained} in CPU, memory and battery, so they cannot run antivirus or host-based intrusion detection;
+  \item \textbf{long-lived} (ten years or more) and rarely patched, with vendors that stop providing updates;
+  \item shipped with \textbf{default credentials} and convenience services (Telnet, web admin) left open;
+  \item connected to the \textbf{physical world}: doors, heating, cameras, industrial processes.
+\end{itemize}
+Because protection on the device itself is difficult, monitoring and filtering on the \textbf{network} (gateway, router, broker) is the most practical defence, which is the core idea of this project.
+
+\subsection{Real incidents}\label{sec:incidents}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{2.1cm} P{3.4cm} Y P{1.5cm}}
+\toprule
+Date & Incident & What happened & Ref.\\\midrule
+Sept.\ 2016 & Mirai vs.\ KrebsOnSecurity and OVH & ≈620\,Gbps then ≈1\,Tbps DDoS from hijacked cameras and DVRs; the source code was published days later. & \cite{mirai-wiki,antonakakis}\\
+21 Oct.\ 2016 & Dyn DNS outage & Mirai botnet attacked the DNS provider Dyn; Twitter, GitHub, Netflix and Reddit became unreachable in large parts of the US (Fig.~\ref{fig:dyn}). & \cite{dyn-wiki,level3map}\\
+2017 & Casino hacked via a fish tank & A connected aquarium thermometer was the entry point; ≈10\,GB were exfiltrated to Finland. Detected by Darktrace's anomaly detection. & \cite{fishtank}\\
+Mar.\ 2021 & Verkada & A "super admin" password found online exposed the live feeds of 150\,000 cameras in hospitals, jails, schools and Tesla factories. & \cite{verkada}\\
+2025–2026 & Aisuru / Kimwolf & IoT botnet of hundreds of thousands of routers and cameras; record 29.7\,Tbps DDoS, then 31.4\,Tbps; 15.7\,Tbps against Microsoft Azure. & \cite{aisuru,aisuru314,azure}\\
+\bottomrule
+\end{tabularx}
+\caption{Major IoT incidents used in the presentation.}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\linewidth]{../website/assets/img/level3-outage-map-2016-10-21.png}
+\caption{Level3 outage map during the Mirai attack on Dyn, 21 October 2016. DownDetector via Wikimedia Commons, CC BY-SA 4.0~\cite{level3map}.}\label{fig:dyn}
+\end{figure}
+
+\begin{keybox}[title={Common pattern.}]
+Weak, default or leaked \textbf{credentials}; exposed management services (\textbf{Telnet}, web admin); and \textbf{no monitoring}: victims noticed only after the damage. The fish-tank case is interesting because it was caught by \textbf{anomaly detection}, not by a signature.
+\end{keybox}
+
+\subsection{Main vulnerabilities: the OWASP IoT Top 10}\label{sec:vulns}
+The OWASP Internet of Things project lists the ten most common weaknesses of IoT systems~\cite{owasp}. Six of them are deliberately reproduced in our lab:
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{c P{5.4cm} Y}
+\toprule
+\# & OWASP IoT Top 10 (2018) & In our lab\\\midrule
+1 & Weak, guessable or hard-coded passwords & \cellcolor{accentred!10}camera Telnet login \texttt{root / vizxv} (a real Mirai dictionary entry)\\
+2 & Insecure network services & \cellcolor{accentred!10}Telnet (23/tcp) open on the camera\\
+3 & Insecure ecosystem interfaces & \cellcolor{accentred!10}MQTT broker without access control lists\\
+4 & Lack of secure update mechanism & camera firmware from 2015 (simulated)\\
+5 & Use of insecure or outdated components & old BusyBox, GoAhead web server banner\\
+6 & Insufficient privacy protection & \cellcolor{accentred!10}any client may subscribe to \texttt{\#} and read the whole house\\
+7 & Insecure data transfer and storage & \cellcolor{accentred!10}MQTT on 1883 without TLS; broker password stored in clear on the camera\\
+8 & Lack of device management & one shared MQTT account for every device\\
+9 & Insecure default settings & \cellcolor{accentred!10}everything runs on factory defaults\\
+10 & Lack of physical hardening & out of scope (virtual devices)\\
+\bottomrule
+\end{tabularx}
+\caption{OWASP IoT Top 10 and the weaknesses reproduced in the lab (red rows).}
+\end{table}
+
+\subsection{IoT communication protocols and their weaknesses}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{2.6cm} P{1.9cm} Y P{3.2cm}}
+\toprule
+Protocol & Transport & Typical weakness & Secure variant\\\midrule
+\textbf{MQTT} (publish/subscribe) & TCP 1883 & clear-text login and data, wildcard \texttt{\#} subscription, no ACL & TLS on 8883, per-device credentials, ACLs~\cite{mqtt}\\
+\textbf{CoAP} (REST for devices) & UDP 5683 & spoofing, amplification DDoS & DTLS / OSCORE, port 5684~\cite{coap}\\
+\textbf{Telnet / HTTP admin} & TCP 23 / 80 & default passwords, clear text & disable; SSH / HTTPS\\
+\textbf{Zigbee / BLE} & radio & key sniffing at pairing, replay, jamming & install codes, LE Secure Connections\\
+\textbf{UPnP / SSDP} & UDP 1900 & opens router ports, amplification & disable on WAN\\
+\bottomrule
+\end{tabularx}
+\caption{IoT protocols and where they leak.}
+\end{table}
+
+\textbf{MQTT in a nutshell.} Devices never talk to each other directly: every client connects to a \textbf{broker} and \emph{publishes} messages on hierarchical \textbf{topics} (e.g.\ \texttt{home/door/lock/set}); the broker forwards each message to all clients that \emph{subscribed} to the topic. The wildcard \texttt{+} matches one level and \texttt{\#} matches everything below, so a subscription to \texttt{\#} receives \emph{all} the traffic of the broker. The MQTT control packets used in this work are CONNECT (type 1, may carry a user name and a password), PUBLISH (3), SUBSCRIBE (8) and PINGREQ/PINGRESP (12/13).
+
+\subsection{Attack scenarios: the Mirai kill chain}
+Mirai~\cite{antonakakis,mirai-src} spread by scanning random IPv4 addresses on TCP 23/2323, logging in with a list of about 60 default credentials, reporting the victim to a loader that installed the malware, and then using the bots for DDoS attacks (SYN, ACK, UDP, GRE and HTTP floods).
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[stage/.style={draw=accentred,fill=accentred!6,rounded corners=3pt,minimum width=2.25cm,minimum height=1.35cm,align=center,font=\small},>=Stealth]
+\node[stage] (a) {\textbf{1 Scan}\\\scriptsize TCP 23/2323};
+\node[stage,right=0.35cm of a] (b) {\textbf{2 Brute force}\\\scriptsize ≈60 credentials};
+\node[stage,right=0.35cm of b] (c) {\textbf{3 Report \&}\\\textbf{load}\\\scriptsize malware dropped};
+\node[stage,right=0.35cm of c] (d) {\textbf{4 Abuse}\\\scriptsize steal, pivot,\\\scriptsize control};
+\node[stage,right=0.35cm of d] (e) {\textbf{5 C2}\\\scriptsize await orders};
+\node[stage,right=0.35cm of e] (f) {\textbf{6 DDoS}\\\scriptsize SYN/UDP/GRE};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f}\draw[->,thick,gray] (\x) -- (\y);
+\node[below=0.25cm of b,font=\scriptsize\color{accentblue}] {implemented};
+\node[below=0.25cm of a,font=\scriptsize\color{accentblue}] {implemented};
+\node[below=0.25cm of d,font=\scriptsize\color{accentblue}] {implemented};
+\node[below=0.25cm of f,font=\scriptsize\color{accentblue}] {implemented};
+\end{tikzpicture}
+\caption{The Mirai kill chain. Steps 1, 2, 4 and 6 are executed for real in our lab.}
+\end{figure}
+Other IoT attack families discussed in the presentation: sniffing and man-in-the-middle on clear-text protocols, spoofing and injection of commands (MQTT publish, CoAP PUT), replay of captured commands, UDP amplification (CoAP, SSDP), firmware tampering and radio jamming.
+
+% =====================================================================  3 IDS / IPS
+\clearpage
+\section{Intrusion detection and prevention: principles}\label{sec:idsips}
+
+\subsection{Definitions and placement}
+An \textbf{Intrusion Detection System (IDS)} monitors events (network packets or host activity), recognises malicious or abnormal behaviour and raises \textbf{alerts}. An \textbf{Intrusion Prevention System (IPS)} additionally \textbf{acts}: it drops packets, resets connections or blocks hosts. NIST SP~800-94~\cite{nist80094} distinguishes network-based (NIDS), host-based (HIDS), wireless and network-behaviour-analysis systems. For IoT, a NIDS on the gateway is the natural choice because devices cannot host agents.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners=3pt,minimum width=2.4cm,minimum height=0.85cm,font=\small,align=center},>=Stealth]
+\node[font=\headfont\color{accentviolet}] at (-0.4,1.1) [anchor=west] {IDS — passive (copy of the traffic)};
+\node[box,draw=accentred,fill=accentred!6] (a1) at (0,0) {attacker};
+\node[box,draw=accentcyan,fill=accentcyan!6] (s1) at (4.2,0) {switch / TAP};
+\node[box,draw=accentcyan,fill=accentcyan!6] (d1) at (8.4,0) {IoT devices};
+\node[box,draw=accentviolet,fill=accentviolet!8] (i1) at (4.2,-1.4) {IDS};
+\draw[->] (a1) -- (s1); \draw[->] (s1) -- (d1); \draw[->,dashed,accentviolet] (s1) -- node[right,font=\scriptsize]{SPAN copy} (i1);
+\node[font=\scriptsize,anchor=west] at (5.6,-1.4) {alert $\rightarrow$ SOC / SIEM};
+\node[font=\headfont\color{accentblue}] at (-0.4,-2.6) [anchor=west] {IPS — inline (the traffic goes through it)};
+\node[box,draw=accentred,fill=accentred!6] (a2) at (0,-3.7) {attacker};
+\node[box,draw=accentblue,fill=accentblue!8] (i2) at (4.2,-3.7) {IPS};
+\node[box,draw=accentcyan,fill=accentcyan!6] (d2) at (8.4,-3.7) {IoT devices};
+\draw[->] (a2) -- (i2); \draw[->,accentgreen,thick] (i2) -- node[above,font=\scriptsize]{pass} (d2);
+\node[font=\scriptsize,accentred] at (4.2,-4.55) {\faTimes\ drop / reset / block host};
+\end{tikzpicture}
+\caption{Passive IDS versus inline IPS.}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{3.1cm} Y Y}
+\toprule
+ & IDS & IPS\\\midrule
+Position & out of band (TAP / SPAN port) & inline (gateway, bridge, NFQUEUE)\\
+Action & alert only & alert + drop / reset / block\\
+Latency added & none & processing of every packet\\
+Risk of a false positive & a useless alert & an outage (legitimate traffic blocked)\\
+If the sensor fails & traffic continues, no visibility & fail-open or fail-closed choice\\
+\bottomrule
+\end{tabularx}
+\caption{IDS and IPS trade-offs.}
+\end{table}
+
+\subsection{Detection methods}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{3.4cm} Y Y}
+\toprule
+Method~\cite{nist80094} & How it detects & Strengths / weaknesses\\\midrule
+\textbf{Signature-based} & patterns of known attacks, e.g.\ the string \texttt{/bin/busybox ECCHI} & precise and explainable; blind to new attacks\\
+\textbf{Anomaly-based} & a model of normal behaviour; deviations are flagged & can find unknown attacks (zero-days); false positives, needs training data\\
+\textbf{Stateful protocol analysis} & checks that protocols follow their specification (e.g.\ MQTT state machine) & catches protocol abuse; costly\\
+\bottomrule
+\end{tabularx}
+\caption{Detection methodologies.}
+\end{table}
+
+\subsection{Tools}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{2.4cm} Y Y Y}
+\toprule
+ & Snort 3~\cite{snort} & Suricata 8~\cite{suricata-docs,suricata8} & Zeek~\cite{zeek}\\\midrule
+Type & signature IDS/IPS & signature IDS/IPS + protocol logging & network security monitor\\
+Engine & multi-threaded (v3) & multi-threaded, Rust protocol parsers & event-driven scripting\\
+IoT protocols & plugins & native MQTT, Modbus, DNP3, ENIP… & MQTT, Modbus, DNP3 (scripts)\\
+Output & alerts & EVE JSON (alerts, flows, protocol events) & rich logs for analytics\\
+Maintainer & Cisco Talos & OISF (8.0 released July 2025) & Zeek project\\
+\bottomrule
+\end{tabularx}
+\caption{Main open-source NIDS. We chose Suricata for its native MQTT parser, multi-threading and EVE JSON output.}
+\end{table}
+
+\subsection{Anomaly detection with Isolation Forest}
+Isolation Forest~\cite{iforest} builds many random binary trees; each split picks a random feature and a random cut value. Points that are \emph{few and different} are isolated after very few splits, so the average path length from the root is short; normal points, surrounded by many others, need many splits. The anomaly score is derived from the average path length over the ensemble. The method is unsupervised (no attack examples are needed), fast and works with small training sets, which suits a live demonstration.
+
+% =====================================================================  4 LAB
+\clearpage
+\section{The laboratory: design and implementation}\label{sec:lab}
+
+\subsection{Architecture}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[dev/.style={draw=accentcyan,fill=accentcyan!6,rounded corners=3pt,minimum width=2.55cm,minimum height=1.05cm,align=center,font=\scriptsize},
+  sec/.style={draw=accentviolet,fill=accentviolet!8,rounded corners=3pt,minimum width=3.2cm,minimum height=1.05cm,align=center,font=\scriptsize},>=Stealth]
+\node[dev,draw=accentblue,fill=accentblue!8,minimum width=3cm] (hub) at (0,0) {\textbf{iot-hub}\\Mosquitto broker\\172.30.0.10:1883};
+\node[dev] (t) at (-5.2,1.8) {\textbf{iot-thermostat}\\172.30.0.21};
+\node[dev] (l) at (-5.2,0.35) {\textbf{iot-doorlock}\\172.30.0.22};
+\node[dev,draw=accentred] (c) at (-5.2,-1.1) {\textbf{iot-camera}\\172.30.0.23\\\textcolor{accentred}{Telnet 23, HTTP 80}};
+\node[dev] (p) at (-5.2,-2.55) {\textbf{iot-plug}\\172.30.0.24};
+\node[dev,draw=accentgreen,fill=accentgreen!6] (m) at (5.0,1.4) {\textbf{iot-monitor}\\172.30.0.5\\owner app + web :8080};
+\node[dev,draw=accentred,fill=accentred!8] (a) at (5.0,-1.4) {\textbf{iot-attacker}\\172.30.0.66\\Mirai-like bot};
+\foreach \d in {t,l,c,p} \draw[->,accentcyan!80] (\d) -- (hub);
+\draw[<->,accentgreen] (m) -- (hub);
+\draw[->,accentred,dashed,thick] (a) -- node[below,font=\scriptsize,sloped]{attacks} (hub);
+\draw[->,accentred,dashed,thick] (a.south west) to[bend left=12] (c.east);
+\begin{scope}[on background layer]
+\node[draw=accentblue!50,dashed,rounded corners=6pt,fill=accentblue!2,fit=(t)(p)(hub)(m)(a),inner sep=10pt,label={[font=\scriptsize\color{accentblue}]above:Docker bridge \texttt{br-iot} — 172.30.0.0/24 (the home network)}] (net) {};
+\end{scope}
+\node[sec] (s) at (-2.6,-4.6) {\textbf{iot-suricata}\\Suricata 8.0.8 IDS\\+ IPS responder};
+\node[sec] (ml) at (2.0,-4.6) {\textbf{iot-ml}\\Isolation Forest sensor\\+ tcpdump};
+\node[draw=gray,rounded corners=3pt,minimum width=2.6cm,minimum height=0.9cm,font=\scriptsize,align=center] (b) at (6.4,-4.6) {\textbf{Browser}\\3D presentation};
+\draw[->,accentviolet,dashed] (net.south -| s) -- node[left,font=\tiny]{sniff (AF\_PACKET)} (s);
+\draw[->,accentviolet,dashed] (net.south -| ml) -- node[right,font=\tiny]{sniff} (ml);
+\draw[<->,gray] (b.north) |- node[pos=0.25,right,font=\tiny,align=left]{HTTP + WebSocket\\127.0.0.1:8080} ([xshift=0pt]m.east);
+\node[font=\scriptsize\color{gray}] at (-0.3,-5.6) {gateway = Docker host (\texttt{network\_mode: host}): sees the whole bridge and owns the firewall};
+\end{tikzpicture}
+\caption{Architecture of the smart-home lab (9 containers).}\label{fig:arch}
+\end{figure}
+
+Everything is declared in one file, \texttt{lab/docker-compose.yml}. \texttt{docker compose up -d --build} creates the network, builds the images and starts the containers. The two security sensors run in the \textbf{host} network namespace: a container on the bridge only sees its own traffic (like a laptop on a switch), whereas capturing on the bridge interface \texttt{br-iot} from the host sees every frame between any two containers, the equivalent of a SPAN/mirror port. It also lets the IPS responder modify the host firewall.
+
+\subsection{Containers}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{2.5cm} P{2.0cm} P{4.3cm} Y}
+\toprule
+Container & IP & Image & Role\\\midrule
+\texttt{iot-hub} & 172.30.0.10 & \texttt{eclipse-mosquitto:2} (2.1.4) & MQTT broker relaying every message\\
+\texttt{iot-thermostat} & 172.30.0.21 & built from \texttt{lab/devices} & publishes the temperature, accepts a set-point\\
+\texttt{iot-doorlock} & 172.30.0.22 & built from \texttt{lab/devices} & accepts \texttt{LOCK}/\texttt{UNLOCK}, reports its state\\
+\texttt{iot-camera} & 172.30.0.23 & built from \texttt{lab/devices} & motion events; \textbf{vulnerable}: Telnet + weak password\\
+\texttt{iot-plug} & 172.30.0.24 & built from \texttt{lab/devices} & power consumption, accepts \texttt{ON}/\texttt{OFF}\\
+\texttt{iot-monitor} & 172.30.0.5 & built from \texttt{lab/monitor} & owner's phone app, WebSocket bridge, web server\\
+\texttt{iot-attacker} & 172.30.0.66 & built from \texttt{lab/attacker} & Mirai-like bot (4 stages + HTTP API)\\
+\texttt{iot-suricata} & host network & \texttt{jasonish/suricata:8.0.8} & Suricata NIDS + IPS responder\\
+\texttt{iot-ml} & host network & built from \texttt{lab/ml} & anomaly detector + \texttt{tcpdump} for Wireshark\\
+\bottomrule
+\end{tabularx}
+\caption{The nine containers.}
+\end{table}
+
+\subsection{Software inventory and sources}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{3.4cm} P{1.9cm} Y P{1.2cm}}
+\toprule
+Component & Version & Source / role & Ref.\\\midrule
+Docker Engine (Docker Desktop, WSL2) & 29.4.0 & container runtime on Windows 11 & \cite{docker}\\
+Eclipse Mosquitto & 2.1.4 & official Docker Hub image \texttt{eclipse-mosquitto:2}, MQTT broker & \cite{mosquitto}\\
+Python base image & 3.11-slim & official \texttt{python:3.11-slim} (Debian), base of 5 images & \cite{pyimage}\\
+Suricata & 8.0.8 & \texttt{jasonish/suricata:8.0.8} (maintained by an OISF core developer), AlmaLinux 9 & \cite{jasonish,suricata-docs}\\
+Eclipse Paho MQTT & 2.1.0 & MQTT client library (devices, attacker, monitor) & \cite{paho}\\
+Scapy & 2.6.1 & raw packet crafting (SYN flood) and sniffing (ML sensor) & \cite{scapy}\\
+scikit-learn / NumPy & 1.5.2 / 2.1.3 & \texttt{IsolationForest}, feature vectors & \cite{sklearn}\\
+aiohttp & 3.10.10 & web server + WebSocket of the monitor & \cite{aiohttp}\\
+tcpdump & 4.99.5 & capture inside the lab, streamed to Wireshark & \cite{tcpdump}\\
+iptables (nft) & AlmaLinux 9 & firewall rules written by the IPS & —\\
+Three.js & r170 & 3D rendering of the presentation (bundled, offline) & \cite{threejs}\\
+Wireshark / TShark & 4.6.10 & traffic analysis on the Windows host & \cite{wsug}\\
+\bottomrule
+\end{tabularx}
+\caption{Software used and where it comes from.}
+\end{table}
+Re-used real-world data: the passwords tried by the attacker are entries of the credential table hard-coded in Mirai's \texttt{scanner.c} (public since 2016)~\cite{mirai-src}, \texttt{root/vizxv} being one of them; Mirai's post-login commands \texttt{enable}, \texttt{system}, \texttt{shell}, \texttt{sh} and its check \texttt{/bin/busybox ECCHI} (a real BusyBox answers \texttt{ECCHI: applet not found}) are reproduced identically.
+
+\subsection{Network and traffic paths}
+Each container is attached to the Linux bridge \texttt{br-iot} by a virtual Ethernet pair. Docker sets \texttt{bridge-nf-call-iptables = 1}, so packets switched between containers also traverse the firewall's \texttt{FORWARD} chain; Docker reserves its \texttt{DOCKER-USER} sub-chain for user rules, which is where the IPS inserts its blocks. Control traffic of the lab (presentation server, attacker API on 9000/tcp, telemetry on 5005/udp, ML command on 5006/udp) is excluded from Wireshark, from the ML features and from the 3D animation, so that the audience only sees the scenario. The web server is published on \texttt{127.0.0.1} only, so nobody on the classroom network can trigger attacks or change the firewall.
+
+\subsection{Devices and normal behaviour}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{5.4cm} P{3cm} Y}
+\toprule
+Topic & Publisher & Example payload\\\midrule
+\texttt{home/livingroom/temperature} & thermostat, ≈2\,s & \texttt{\{"c": 21.04, "target": 21.0\}}\\
+\texttt{home/plug/power} & plug, ≈3\,s & \texttt{\{"state": "ON", "w": 44.1\}}\\
+\texttt{home/camera/motion} & camera, ≈4\,s & \texttt{\{"motion": false, "ts": ...\}}\\
+\texttt{home/door/lock/state} & door lock, ≈10\,s (retained) & \texttt{LOCKED}\\
+\texttt{home/thermostat/set} & owner app (or attacker) & \texttt{21} / \texttt{35}\\
+\texttt{home/door/lock/set} & owner app (or attacker) & \texttt{LOCK} / \texttt{UNLOCK}\\
+\texttt{home/plug/set} & owner app, every 18–30\,s & \texttt{ON} / \texttt{OFF}\\
+\bottomrule
+\end{tabularx}
+\caption{MQTT topics of the smart home. Intervals are randomised by ±30\,\% so that the traffic is natural.}
+\end{table}
+All devices are a single Python program (\texttt{lab/devices/device.py}) whose personality is selected with the \texttt{ROLE} environment variable. The camera additionally runs a fake Telnet server (three login attempts per connection, then a fake BusyBox shell) and a small HTTP page with a \texttt{GoAhead-Webs} banner.
+
+\subsection{Deliberate weaknesses}\label{sec:weak}
+\begin{warnbox}
+\begin{enumerate}[leftmargin=*]
+  \item The broker listens on \textbf{1883 without TLS}: passwords and data are readable on the wire.
+  \item \textbf{One shared account} (\texttt{home / S3cretHome!}) for every device: one leak opens the whole house.
+  \item \textbf{No ACLs}: any authenticated client may publish to any topic, including the door.
+  \item The camera exposes \textbf{Telnet with a factory password} (\texttt{root / vizxv}).
+  \item The camera stores the broker password \textbf{in clear text} in \texttt{/etc/config/mqtt.conf}.
+\end{enumerate}
+\end{warnbox}
+Note that the camera therefore has \emph{two different} credentials: \texttt{root/vizxv} protects the camera itself (its shell), while \texttt{home/S3cretHome!} is the broker account it uses as an MQTT client, which is shared by all devices.
+
+\subsection{The attacker}\label{sec:attacker}
+The attacker (\texttt{lab/attacker/attacker.py}) exposes an HTTP API used by the buttons of the presentation and reports its progress over UDP to the dashboard. A guard function refuses any target outside \texttt{172.30.0.0/24}; a Reset aborts any running stage and clears everything looted.
+\begin{enumerate}[label=\textbf{Stage \arabic*.},leftmargin=*]
+  \item \textbf{Recon.} TCP connect scan of hosts \texttt{.2}–\texttt{.39} on 12 IoT ports (21, 22, \textbf{23}, 80, 443, 554, 1883, \textbf{2323}, 5683, 7547, 8080, 8883), about 150 threads, 0.4\,s timeout. Result: \texttt{172.30.0.10:1883}, \texttt{172.30.0.23:23} and \texttt{172.30.0.23:80} open.
+  \item \textbf{Brute force.} Telnet dictionary attack on the host found by recon with 25 entries of Mirai's list; the 21st (\texttt{root:vizxv}) succeeds. The bot then sends Mirai's post-login commands and \texttt{/bin/busybox ECCHI}, lists \texttt{/etc/config} and reads \texttt{mqtt.conf}, extracting \texttt{mqtt\_user} and \texttt{mqtt\_pass}.
+  \item \textbf{Hijack.} Connects to the broker with the stolen credentials, subscribes to \texttt{\#} for 6\,s (eavesdropping), then publishes \texttt{home/door/lock/set = UNLOCK} and \texttt{home/thermostat/set = 35}.
+  \item \textbf{SYN flood.} Scapy pre-builds 2\,000 TCP SYN packets to \texttt{172.30.0.10:1883} with random source ports and sequence numbers and sends them through a raw socket at about 2\,500 SYN/s for 12\,s. Because these packets bypass the attacker's own TCP stack, its kernel would answer every SYN-ACK with a RST and free the broker's slot; like real flooders, the bot suppresses those RSTs during the flood (\texttt{iptables -I OUTPUT -p tcp --tcp-flags RST RST -d 172.30.0.10 --dport 1883 -j DROP}), so the broker accumulates half-open connections.
+\end{enumerate}
+
+\subsection{Suricata: the IDS}\label{sec:suricata}
+Suricata captures on \texttt{br-iot} with AF\_PACKET, decodes Ethernet/IP/TCP, tracks flows, reassembles TCP streams, parses application protocols (it has a native \textbf{MQTT} parser), evaluates the rules and writes its events as EVE JSON:
+\begin{termbox}[lab/suricata/entrypoint.sh]
+suricata -c lab.yaml --af-packet=br-iot -k none \\
+\hspace*{1.5em}--set "vars.address-groups.HOME\_NET=[172.30.0.0/24]" --set unix-command.enabled=yes
+\end{termbox}
+\texttt{-k none} disables checksum validation because virtual interfaces offload checksums; \texttt{HOME\_NET} is narrowed to the smart-home subnet. The image is pinned to 8.0.8, the version the rules were written and tested against.
+
+\subsubsection*{Anatomy of a rule}
+\begin{tcolorbox}[colback=codebg,colframe=codebg,arc=3pt,fontupper=\ttfamily\small]
+\textcolor{accentred}{\textbf{alert}} \textcolor{accentamber}{tcp} \textcolor{accentblue}{\$HOME\_NET 23 -> any any} (\textcolor{accentviolet}{msg:}"IOTLAB Telnet brute force - repeated Login incorrect"; \textcolor{accentviolet}{flow:}from\_server,established; \textcolor{accentviolet}{content:}"Login incorrect"; \textcolor{accentviolet}{threshold:} type both, track by\_dst, count 3, seconds 30; \textcolor{accentviolet}{classtype:}attempted-admin; \textcolor{accentviolet}{sid:}1000003; \textcolor{accentviolet}{rev:}1;)
+\end{tcolorbox}
+\textcolor{accentred}{\textbf{action}} (alert, drop, reject, pass) · \textcolor{accentamber}{\textbf{protocol}} (tcp, udp or an application layer such as \texttt{mqtt}) · \textcolor{accentblue}{\textbf{header}} (source $\rightarrow$ destination) · \textcolor{accentviolet}{\textbf{options}} (what to match, thresholds and metadata).
+
+\subsubsection*{Our twelve detection rules}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{1.4cm} P{3.4cm} P{2.3cm} Y}
+\toprule
+SID & Detects & Kill-chain step & How\\\midrule
+1000001 & port scan & Recon & pure SYN seen 25 times in 5\,s from one source (\texttt{threshold}) to ports other than 1883/8080\\
+1000002 & Telnet connection & infection vector & any SYN to 23/2323 (one alert per source per 30\,s)\\
+1000003 & Telnet brute force & brute force & server sends \texttt{Login incorrect} 3 times in 30\,s\\
+1000004 & login success & compromise & server sends \texttt{BusyBox} (the shell banner)\\
+1000005 & Mirai signature & compromise & client sends \texttt{/bin/busybox ECCHI}\\
+1000006 & credential leak & abuse & server sends \texttt{mqtt\_pass=} over Telnet\\
+1000007 & clear-text MQTT login & policy & CONNECT with user-name and password flags (\texttt{mqtt.connect.flags})\\
+1000008 & wildcard subscription & spying & \texttt{mqtt.subscribe.topic} is exactly \texttt{\#} (\texttt{bsize:1})\\
+1000009 & unauthorised UNLOCK & abuse & topic exactly \texttt{home/door/lock/set} and message \texttt{UNLOCK}, source $\neq$ app\\
+1000011 & heating tampering & abuse & publish to exactly \texttt{home/thermostat/set}, source $\neq$ app\\
+1000012 & plug tampering & abuse & publish to exactly \texttt{home/plug/set}, source $\neq$ app\\
+1000010 & SYN flood & DDoS & 200 SYN in 2\,s towards the broker (\texttt{threshold} by destination)\\
+\bottomrule
+\end{tabularx}
+\caption{Detection rules (\texttt{lab/suricata/rules/ids.rules}, full text in Appendix~\ref{app:rules}). Content/protocol rules look inside packets; volumetric rules count packets.}\label{tab:rules}
+\end{table}
+
+\subsection{The IPS: automated active response}\label{sec:ips}
+The responder (\texttt{lab/suricata/responder.py}) runs next to Suricata. When IPS mode is switched on, the presentation writes \texttt{on} into a shared file that the responder reads, and from then on it acts as follows:
+\begin{figure}[H]\centering
+\begin{tikzpicture}[st/.style={draw=accentblue,fill=accentblue!6,rounded corners=3pt,minimum height=1cm,text width=2.75cm,align=center,font=\scriptsize},>=Stealth]
+\node[st] (a) {tail \texttt{eve.json}\\(new lines only)};
+\node[st,right=0.45cm of a] (b) {attack alert?\\(all SIDs except the\\policy rule 1000007)};
+\node[st,right=0.45cm of b] (c) {offender = source,\\or destination if the\\source is trusted};
+\node[st,right=0.45cm of c,draw=accentred,fill=accentred!6] (d) {\texttt{iptables -I DOCKER-USER}\\\texttt{-s/-d <ip> -j DROP}};
+\foreach \x/\y in {a/b,b/c,c/d}\draw[->,thick] (\x) -- (\y);
+\node[below=0.35cm of c,font=\scriptsize,text width=9cm,align=center] {never blocks trusted devices (hub, devices, app, gateway) · keeps the lab control channel open · reports dropped-packet counters every second · removes every rule when IPS is switched off};
+\end{tikzpicture}
+\caption{IPS responder logic.}
+\end{figure}
+
+\begin{keybox}[title={Why active response and not inline NFQUEUE?}]
+A classic Linux inline IPS sends packets to Suricata through \textbf{NFQUEUE}, and Suricata returns an accept/drop verdict for every packet (\texttt{lab/suricata/rules/ips.rules} contains the corresponding \texttt{drop} rules). We implemented and tested this first~\cite{suricata-ips}. On Docker Desktop (Windows, WSL2 virtual machine) the kernel \textbf{queued the bridged packets but never delivered them} to Suricata: the queue counters stayed at zero and all traffic between devices froze. We therefore switched to the \emph{detect-then-block} architecture used in practice with Suricata + fail2ban or SOAR playbooks. The difference: the very first malicious packet (the one that triggers the alert) is not dropped, and the block applies to the whole attacker host rather than to a single flow. The inline ruleset is kept in the repository for a real Linux gateway; it uses \texttt{detection\_filter} instead of \texttt{threshold}, because a thresholded \texttt{drop} rule would only drop the packets that raise an alert.
+\end{keybox}
+
+\subsection{The machine-learning anomaly detector}\label{sec:ml}
+\texttt{lab/ml/detector.py} sniffs \texttt{br-iot} with Scapy and, every second, turns the traffic of that second into a vector of ten features:
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{4.2cm} P{2.4cm} Y}
+\toprule
+Feature & Normal value & During the attack\\\midrule
+packets/s & ≈6 & up to 3\,400 (flood)\\
+bytes/s & ≈600 & very high\\
+new TCP connections (SYN)/s & ≈0 & ≈1\,500–1\,900 counted by the sensor (flood), dozens (scan)\\
+TCP resets/s & 0 & high during the scan and after the flood\\
+distinct destination ports & 1–2 & dozens (scan)\\
+distinct host pairs & ≈6 & more (scan)\\
+Telnet packets/s & 0 & 28–38 (brute force)\\
+MQTT packets/s & ≈5 & changes\\
+packets to unusual ports & 0 & 16–64 (scan)\\
+average packet size & ≈100\,B & 54\,B (empty SYN)\\
+\bottomrule
+\end{tabularx}
+\caption{Feature vector computed every second (values from the recorded run).}
+\end{table}
+\textbf{Training} is unsupervised and live: during the first 30\,s after start-up (or after a retrain request) the detector only collects windows, then fits an \texttt{IsolationForest} (200 trees, \texttt{random\_state=7}) on $\log(1+x)$-scaled features, computes the mean and standard deviation of every feature (with a floor so that constant features do not divide by zero) and sets the Isolation-Forest threshold to the highest score seen on normal data plus 0.03. No pre-trained model and no public dataset is used: the model learns the normal behaviour of \emph{this} house.
+
+\textbf{Scoring.} For each new window the detector computes the Isolation-Forest score and, for each feature, a z-score $z_i=(x_i-\mu_i)/\sigma_i$. A window is anomalous if the Isolation-Forest score exceeds its threshold \emph{or} $\max_i z_i>6$; the feature with the highest z-score explains the decision (e.g.\ "Telnet packets/s = 28, baseline 0"). The dashboard gauge uses the same boundary: with $s=\max\big((\mathit{IF}-\theta)/0.1,\;(z_{max}-6)/6\big)$, the gauge is $40(1+s)$ for $s\le0$ and $40+60(1-e^{-s})$ for $s>0$, so the red line at 40 \emph{is} the anomaly threshold.
+
+\subsection{Presentation, live data flow and Wireshark integration}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[n/.style={draw,rounded corners=3pt,minimum height=0.9cm,text width=2.6cm,align=center,font=\scriptsize},>=Stealth]
+\node[n,draw=accentcyan] (dev) {devices \& attacker\\on \texttt{br-iot}};
+\node[n,draw=accentviolet,right=1.2cm of dev,yshift=1.1cm] (sur) {Suricata + responder\\\texttt{eve.json}, blocks};
+\node[n,draw=accentviolet,right=1.2cm of dev,yshift=-1.1cm] (ml) {ML sensor\\flows every 250\,ms,\\scores every 1\,s};
+\node[n,draw=accentgreen,right=1.2cm of sur,yshift=-1.1cm] (mon) {monitor :8080\\(aggregates, MQTT\\device states)};
+\node[n,draw=gray,right=1.1cm of mon] (br) {browser\\3D scene + HUD};
+\draw[->] (dev) -- (sur); \draw[->] (dev) -- (ml);
+\draw[->] (sur) -- node[above,font=\tiny,sloped]{alerts, UDP} (mon); \draw[->] (ml) -- node[below,font=\tiny,sloped]{UDP 5005} (mon);
+\draw[<->] (mon) -- node[above,font=\tiny]{WebSocket} (br);
+\draw[->,dashed,accentred] (br.south) -- ++(0,-1.4) -| node[pos=0.25,below,font=\tiny]{buttons: POST /api/attack, /api/ips, /api/reset} (dev.south);
+\end{tikzpicture}
+\caption{Live data flow from the lab to the presentation.}
+\end{figure}
+The presentation (23 slides, Three.js) shows the house in 3D; every animated packet corresponds to real traffic aggregated by the ML sensor, alerts come from Suricata's EVE log, and device states come from MQTT (when the lock publishes \texttt{UNLOCKED}, the 3D door opens). If the lab is unreachable, a built-in simulation replays the same scenario and the page reconnects automatically when the lab comes back.
+
+\textbf{Wireshark} runs on Windows while the traffic lives inside the Docker VM, so \texttt{tcpdump} captures inside the \texttt{iot-ml} container and streams the pcap to Wireshark through a pipe:
+\begin{termbox}[lab/wireshark-live.bat]
+docker exec iot-ml tcpdump -i br-iot -U -s 0 -w - "ip and not host 172.30.0.1 and not port 8080 and not port 9000 and not udp port 5005" | Wireshark.exe -k -S -l -i -
+\end{termbox}
+A button of the presentation (key \kbd{W}) opens this live capture through a small helper listening on \texttt{127.0.0.1:8091} only.
+
+
+% =====================================================================  4b PRESENTATION
+\clearpage
+\section{The presentation}\label{sec:presentation}
+
+\subsection{Concept}
+The presentation is a single web page (\texttt{website/index.html}) built with plain HTML, CSS and JavaScript modules, and Three.js r170 for the 3D scene. A 3D model of the house stays in the background of every slide; the camera moves to the part of the house the slide talks about, and on the four demonstration slides a dashboard (\emph{HUD}) appears with the attack console, the state of the devices, the ML gauge, the Suricata alerts and the attacker's terminal. Everything works offline (no CDN, fonts or images loaded from the Internet), except two optional YouTube videos and the source links.
+
+\subsection{Slide-by-slide outline}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{r P{3.6cm} Y P{2.6cm}}
+\toprule
+\# & Slide & Content & Requirement\\\midrule
+1 & Smart Home Under Siege & title, topic, team members, live 3D house & —\\
+2 & The plan & the four parts of the talk, what the lab contains & —\\
+3 & Threat landscape & 21.1\,B devices, 29.7\,Tbps record, ≈60 Mirai passwords & context\\
+4 & When IoT devices went rogue & Mirai/OVH, Dyn outage map, fish tank, Verkada, Aisuru; video & attack scenarios\\
+5 & OWASP IoT Top 10 & the ten weaknesses and the six reproduced in the lab & vulnerabilities\\
+6 & The Mirai kill chain & the six stages and the four executed live & attack scenarios\\
+7 & IoT protocols & MQTT, CoAP, Telnet/HTTP, Zigbee/BLE, UPnP: weaknesses and secure variants & vulnerabilities\\
+8 & Wireshark in 60 seconds & capture, filter, dissect, follow, statistics; filters used & principles (analysis)\\
+9 & \textbf{Live demo — Act 1} & normal life: real MQTT traffic, ML learning the baseline & demonstration\\
+10 & \textbf{Live demo — Act 2} & recon, brute force, MQTT hijack (the 3D door opens), SYN flood & demonstration\\
+11 & What Wireshark revealed & one display filter per attack step, with copy buttons & demonstration\\
+12 & I/O graph \& conversations & evidence charts generated from the recorded capture & demonstration\\
+13 & IDS vs IPS & passive vs inline, detection methods (NIST SP 800-94) & principles\\
+14 & Snort, Suricata, Zeek & comparison and the lab's Suricata architecture & principles, protection\\
+15 & Anatomy of a Suricata rule & annotated rules from our ruleset & protection\\
+16 & \textbf{Live demo — Act 3} & detection: every step raised an alert & demonstration\\
+17 & \textbf{Live demo — Act 4} & prevention: IPS on, attacker blocked, door stays locked & demonstration\\
+18 & Where IDS/IPS struggle & encryption, evasion, false positives, scale & limits\\
+19 & Anomaly detection & animated Isolation Forest, our ML sensor & principles, protection\\
+20 & State of the art & datasets, models, deployment, open problems & state of the art\\
+21 & Defence in depth & measures and regulation (ETSI, PSTI, CRA, Cyber Trust Mark) & protection\\
+22 & See it · Detect it · Stop it & conclusion and the "find the attacker" challenge (downloadable pcap) & —\\
+23 & Sources & references & —\\
+\bottomrule
+\end{tabularx}
+\caption{Structure of the 23-slide presentation (thumbnails in Appendix~\ref{app:slides}).}
+\end{table}
+
+\subsection{Operating modes}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{2.8cm} P{4.2cm} Y}
+\toprule
+Mode (top-right pill) & When & What happens\\\midrule
+\textcolor{accentgreen}{\textbf{LIVE LAB}} & page served by the lab at \texttt{http://localhost:8080} & every packet, alert, ML score and device state comes from the Docker lab; the buttons launch the real attacks and switch the real IPS\\
+\textcolor{accentamber}{\textbf{SIMULATION}} & page served locally but the lab is down (e.g.\ \texttt{website/serve-offline.bat}) & a built-in replay emits the same message types, alerts and timings; the page keeps trying and switches to LIVE LAB as soon as the lab answers\\
+\textcolor{accentamber}{\textbf{ONLINE REPLAY}} & page opened from the Internet (GitHub Pages) & replay starts immediately; a notice explains that the real lab runs on a PC and links to the source; the Wireshark button explains that live capture needs the lab\\
+\bottomrule
+\end{tabularx}
+\caption{The three operating modes of the presentation.}
+\end{table}
+
+\subsection{Online version (GitHub Pages)}
+The presentation is published at \textbf{\url{https://fouad3966.github.io/Smart-house-in-seige/}}. GitHub Pages only serves static files, so the content of the \texttt{website/} folder is published as the root of a dedicated \texttt{gh-pages} branch (script \texttt{publish-pages.ps1}, which runs \texttt{git subtree split --prefix website} and pushes the result). A \texttt{.nojekyll} file makes GitHub serve the files exactly as they are. Because a public web page cannot reach a Docker lab running on someone's laptop, the online copy detects that it is not served from \texttt{localhost} and runs the replay; all slides, the 3D scene, the evidence charts and the downloadable capture work identically.
+
+\subsection{Controls}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{3.4cm} Y}
+\toprule
+Keys & Action\\\midrule
+\kbd{→} \kbd{Space} \kbd{PgDn} / \kbd{←} \kbd{PgUp} & next / previous slide (a presenter clicker works)\\
+\kbd{F} \kbd{L} \kbd{H} & fullscreen, hide 3D labels, help\\
+\kbd{R} \kbd{B} \kbd{J} \kbd{D} \kbd{A} & demo slides: recon, brute force, MQTT hijack, SYN flood, full kill chain\\
+\kbd{I} \kbd{0} \kbd{M} \kbd{W} & demo slides: IPS on/off, reset (also aborts a running attack), re-learn the ML baseline, open live Wireshark\\
+\bottomrule
+\end{tabularx}
+\caption{Keyboard controls (they ignore Ctrl/Alt combinations and work with Caps Lock).}
+\end{table}
+
+% =====================================================================  5 METHOD
+\clearpage
+\section{Experimental protocol}
+Two reference runs were recorded on 1 December 2026 on the presentation laptop (Windows 11, 16\,GB RAM, Docker Desktop 29.4.0) and are the source of every result in Section~\ref{sec:results}.
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{2.4cm} Y P{3.5cm}}
+\toprule
+Run & Procedure & Capture\\\midrule
+\textbf{IDS run} & reset; start capture; restart the thermostat (clear-text login); launch the full kill chain (recon, brute force, hijack, flood); stop & \texttt{report\_ids.pcap}: 36\,471 packets, 59\,s\\
+\textbf{IPS run} & start capture; reset (the app re-locks the door); switch IPS on; launch the same full kill chain; stop & \texttt{report\_ips.pcap}: 21\,490 packets, 66\,s\\
+\bottomrule
+\end{tabularx}
+\caption{Reference runs.}
+\end{table}
+For each run we stored the capture, Suricata's alerts (EVE JSON), the IPS events, the attacker, ML and device logs and the dashboard state. Wireshark screenshots were taken from the captures with the display filter shown above each figure; detailed dissections, streams and statistics were produced with TShark (Wireshark's command-line version, same dissectors). All times in the figures are seconds since the start of the corresponding capture.
+
+% =====================================================================  6 RESULTS
+\clearpage
+\section{Results}\label{sec:results}
+
+\subsection{Normal behaviour of the house}
+During the first 15\,s of the IDS run (before any attack) the network carried \textbf{89 frames}, all of them MQTT over TCP (43 MQTT messages and their TCP acknowledgements), an average of \textbf{6.4 packets/s}. This regular, low-volume pattern is the baseline learnt by the anomaly detector and the reference against which the attack stands out.
+
+\begin{termbox}[TShark — Statistics › Protocol Hierarchy, first 15 s]
+\VerbatimInput[firstline=4,lastline=10]{data/tshark/phs_baseline.txt}
+\end{termbox}
+
+Even before any attack, Wireshark reveals the first weakness: when a device connects, its MQTT CONNECT carries the user name and password \textbf{in clear text}.
+\wsshot{accentcyan}{Step 0 — a device logs in: the password travels in clear}{mqtt.msgtype == 1}{ws01_connect_thermostat.png}{The thermostat (\ip{172.30.0.21}) has just been restarted and sends its CONNECT to the broker. The bytes pane (bottom right) shows the client identifier \texttt{thermostat-01}, the user name \texttt{home} and the password \texttt{S3cretHome!} in ASCII.}
+\begin{termbox}[TShark — MQTT dissection of frame 36 (thermostat CONNECT)]
+\VerbatimInput[fontsize=\scriptsize]{data/tshark/connect_thermostat.txt}
+\end{termbox}
+
+\subsection{Step 1 — Reconnaissance}
+\wsshot{accentyellow}{Step 1 — only three ports answer the scan}{tcp.flags.syn==1 && tcp.flags.ack==1 && ip.dst==172.30.0.66}{ws02_recon_synack.png}{A SYN-ACK is a device saying "yes, this port is open". The first number of the Info column is the open port: \textbf{23 (Telnet) and 80 on the camera} \ip{172.30.0.23}, and 1883 on the broker. The rows below belong to the attacks that follow (Telnet brute force, then the flood: 17\,838 SYN-ACKs in total).}
+\wsshot{accentyellow}{Step 1 — the scan as a whole: SYN probes and RST answers}{ip.addr==172.30.0.66 && frame.time_relative < 16.4}{ws03_recon_overview.png}{About sixty connection attempts from the bot to every device in a fraction of a second; closed ports answer with RST (the red rows, Wireshark's "TCP RST" colouring rule).}
+The attacker's terminal confirms the same result: \texttt{172.30.0.10 open: [1883]}, \texttt{172.30.0.23 open: [23, 80]}, \texttt{Telnet exposed on: ['172.30.0.23']}. The thermostat, the lock and the plug expose no port at all: they are MQTT clients that only connect \emph{out} to the broker.
+
+\subsection{Step 2 — Telnet brute force and credential theft}
+\wsshot{accentamber}{Step 2 — the Telnet sessions of the dictionary attack}{telnet}{ws04_bruteforce_telnet.png}{Every Telnet packet of the attack; the selected frame 584 carries the winning password, \texttt{vizxv} being visible in the bytes pane.}
+A failed attempt, reconstructed with \emph{Follow TCP Stream} (server data in blue, attacker in red, as in Wireshark):
+\begin{followbox}[Follow TCP Stream — a failed attempt (root / xc3511)]
+\input{data/tshark/follow_failed.tex}
+\end{followbox}
+The successful session (TCP stream 81, attacker \ip{172.30.0.66:40866} $\rightarrow$ camera \ip{172.30.0.23:23}):
+\begin{followbox}[Follow TCP Stream — the compromised camera]
+\begin{multicols}{2}
+\input{data/tshark/follow_camera.tex}
+\end{multicols}
+\end{followbox}
+\wsshot{accentamber}{Step 2 — the broker password leaks from the camera}{telnet.data contains "mqtt_pass"}{ws05_credential_leak.png}{The camera's answer to \texttt{cat /etc/config/mqtt.conf}: \texttt{broker=172.30.0.10}, \texttt{mqtt\_user=home}, \texttt{mqtt\_pass=S3cretHome!}, readable in the bytes pane.}
+
+\subsection{Step 3 — MQTT hijack}
+\wsshot{accentred}{Step 3 — the bot logs in with the stolen password}{mqtt.msgtype == 1}{ws06_two_connects.png}{Two MQTT logins in the same capture: the thermostat (\ip{.21}) and, 25\,s later, the bot (\ip{.66}). \textbf{Same user name, same password}: the broker cannot tell them apart.}
+\begin{termbox}[TShark — CONNECT of the bot (frame 611)]
+\VerbatimInput[fontsize=\scriptsize,firstline=17]{data/tshark/connect_bot.txt}
+\end{termbox}
+\wsshot{accentred}{Step 3 — eavesdropping on the whole house}{mqtt.msgtype == 8}{ws07_subscribe_hash.png}{The legitimate thermostat subscribes only to its own topic (\texttt{home/thermostat/set}); the bot subscribes to \textbf{\texttt{\#}}, i.e.\ every topic of the broker. During the next 6\,s it receives the temperature, the door state, the plug power and the camera motion events.}
+\wsshot{accentred}{Step 3 — the door is unlocked}{mqtt.topic contains "lock"}{ws08_unlock.png}{Frame 677: the bot publishes on \texttt{home/door/lock/set}; the bytes pane ends with \textbf{\texttt{lock/set UNLOCK}}. The broker forwards it to the lock (\ip{.22}), which immediately reports \texttt{UNLOCKED} on \texttt{home/door/lock/state}. The heating set-point is changed to 35\,°C in the same way.}
+\begin{termbox}[TShark — MQTT dissection of frame 677 (message bytes 55 4e 4c 4f 43 4b = "UNLOCK")]
+\VerbatimInput[fontsize=\scriptsize]{data/tshark/publish_unlock.txt}
+\end{termbox}
+
+\subsection{Step 4 — SYN flood}
+\wsshot{accentpink}{Step 4 — thousands of connection requests per second}{tcp.dstport==1883 && tcp.flags.syn==1 && tcp.flags.ack==0}{ws09_synflood.png}{The bot sends SYNs with random source ports and never completes the handshake; the broker answers each one with a SYN-ACK and keeps a half-open connection. The bot sent \textbf{21\,000} SYNs in 12\,s.}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=6.4cm,ymode=log,ymin=0.8,ymax=8000,xmin=0,xmax=58,xlabel={time since start of capture (s)},ylabel={packets per second (log)},
+  grid=major,grid style={gray!20},legend style={font=\scriptsize,at={(0.5,1.03)},anchor=south,legend columns=4},
+  every axis plot/.append style={const plot,line width=1pt},unbounded coords=jump,
+  tick label style={font=\scriptsize},label style={font=\small}]
+\addplot[accentcyan] table[x=t,y=mqtt]{data/io_ids_log.csv}; \addlegendentry{MQTT (normal)}
+\addplot[accentyellow!90!black] table[x=t,y=scan]{data/io_ids_log.csv}; \addlegendentry{port scan}
+\addplot[accentamber] table[x=t,y=telnet]{data/io_ids_log.csv}; \addlegendentry{Telnet brute force}
+\addplot[accentred] table[x=t,y=flood]{data/io_ids_log.csv}; \addlegendentry{SYN flood}
+\end{axis}
+\end{tikzpicture}
+\caption{I/O graph of the IDS run (equivalent to Wireshark's \emph{Statistics › I/O Graphs}, log scale). Normal traffic averages 6.4\,packets/s; the flood (SYN + SYN-ACK) peaks at \textbf{3\,395 packets/s}, about 530 times the baseline.}\label{fig:io}
+\end{figure}
+
+\begin{termbox}[TShark — Statistics › Conversations (IPv4), IDS run]
+\VerbatimInput[fontsize=\tiny,firstline=4,lastline=14]{data/tshark/conv_ids.txt}
+\end{termbox}
+One host, \ip{172.30.0.66}, appears in every abnormal conversation: 35\,705 frames with the broker, 342 with the camera, and short probes to every other device.
+
+\subsection{Detection with Suricata (IDS mode)}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{r r Y P{4.2cm} r}
+\toprule
+t (s) & SID & Alert & Source $\rightarrow$ destination & \#\\\midrule
+5.2 & 1000007 & MQTT credentials sent in cleartext (no TLS) & \texttt{172.30.0.21} $\rightarrow$ \texttt{172.30.0.10:1883} & 2 \\
+15.8 & 1000002 & Telnet connection to an IoT device (Mirai vector) & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:23} & 1 \\
+16.3 & 1000001 & Recon - TCP port scan against the IoT subnet & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.22:23} & 1 \\
+20.4 & 1000003 & Telnet brute force - repeated Login incorrect & \texttt{172.30.0.23} $\rightarrow$ \texttt{172.30.0.66:35022} & 1 \\
+28.3 & 1000005 & Mirai signature - /bin/busybox ECCHI check & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.23:23} & 1 \\
+28.3 & 1000004 & Telnet login SUCCESS - BusyBox root shell on IoT device & \texttt{172.30.0.23} $\rightarrow$ \texttt{172.30.0.66:40866} & 1 \\
+28.3 & 1000006 & Credential leak - MQTT password read from device config & \texttt{172.30.0.23} $\rightarrow$ \texttt{172.30.0.66:40866} & 1 \\
+30.8 & 1000008 & MQTT wildcard \# subscription - eavesdropping & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 1 \\
+36.8 & 1000009 & MQTT door UNLOCK command from a non-app client & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 2 \\
+36.8 & 1000011 & MQTT heating setpoint changed by a non-app client & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 3 \\
+41.5 & 1000010 & DDoS - SYN flood against the MQTT broker & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 6 \\
+\bottomrule
+\end{tabularx}
+\caption{Suricata alerts of the IDS run, first occurrence of each signature (\# = number of alerts).}\label{tab:alerts-ids}
+\end{table}
+\begin{resultbox}
+\textbf{Every step of the kill chain was detected}, in order: the clear-text login (5.2\,s), the first Telnet SYN and the scan (15.8–16.3\,s), the brute force (20.4\,s), the shell, Mirai's signature and the credential leak (all at 28.3\,s), the \texttt{\#} subscription (30.8\,s), the UNLOCK and heating commands (36.8\,s) and the flood (41.5\,s). 11 of the 12 rules fired; the plug rule did not, because the attacker never touched the plug.
+
+\textbf{But detection alone did not protect the house}: the door was unlocked and the heating target was 35\,°C at the end of the run.
+\end{resultbox}
+
+\subsection{Detection with machine learning}
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=5.6cm,ymode=log,xmin=0,xmax=60,ymin=5,ymax=4000,xlabel={time since start of capture (s)},ylabel={max z-score of the window},
+  grid=major,grid style={gray!20},legend style={font=\scriptsize,at={(0.02,0.98)},anchor=north west,legend columns=4},
+  scatter/classes={other_ports={mark=square*,accentyellow!90!black},telnet={mark=*,accentamber},syn={mark=triangle*,accentred},rst={mark=diamond*,accentviolet}},
+  tick label style={font=\scriptsize},label style={font=\small}]
+\addplot[scatter,only marks,scatter src=explicit symbolic,mark size=2.4pt] table[x=t,y=z,meta=feature]{data/ml_ids.csv};
+\legend{unusual ports (scan),Telnet packets (brute force),SYN/s (flood),RST/s}
+\draw[accentred,dashed] (axis cs:0,6) -- (axis cs:60,6);
+\end{axis}
+\end{tikzpicture}
+\caption{Anomalous one-second windows flagged by the ML detector during the IDS run, coloured by the feature that explains the decision (dashed line: $z=6$ threshold).}
+\end{figure}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{3cm} c Y}
+\toprule
+Stage & Detected & Explanation given by the detector\\\midrule
+Recon & \textcolor{accentgreen}{\faCheck} & packets to unusual ports = 16 then 64 (baseline 0), at 16–17\,s\\
+Brute force & \textcolor{accentgreen}{\faCheck} & Telnet packets/s = 28–38 (baseline 0), 10 consecutive windows, 20–29\,s\\
+MQTT hijack & \textcolor{accentred}{\faTimes} & only a handful of normal-looking MQTT packets: no feature deviates\\
+SYN flood & \textcolor{accentgreen}{\faCheck} & new TCP connections/s = 1\,252–1\,716 (baseline 0), 41–54\,s; then RST/s after the flood\\
+\bottomrule
+\end{tabularx}
+\caption{What the anomaly detector caught (28 anomalous windows in the IDS run).}
+\end{table}
+\begin{resultbox}
+Without any signature and without any attack example, the detector flagged the three volumetric stages about \textbf{one second} after they started (its analysis window is one second). It \textbf{missed the MQTT hijack}, which Suricata's protocol-aware rules caught: signatures and anomaly detection are complementary. In these runs all decisions were driven by the per-feature baseline (z-score); the Isolation-Forest score stayed below its conservative threshold, which we discuss in Section~\ref{sec:discussion}.
+\end{resultbox}
+
+\subsection{Prevention with the IPS}
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=5.8cm,ymode=log,ymin=0.8,ymax=5000,xmin=0,xmax=66,xlabel={time since start of capture (s)},ylabel={packets per second (log)},
+  grid=major,grid style={gray!20},legend style={font=\scriptsize,at={(0.02,0.98)},anchor=north west},
+  every axis plot/.append style={const plot,line width=1pt},unbounded coords=jump,
+  tick label style={font=\scriptsize},label style={font=\small}]
+\addplot[accentred] table[x=t,y=from_bot]{data/io_ips_log.csv}; \addlegendentry{packets sent by the bot}
+\addplot[accentblue,line width=1.6pt,ycomb,mark=*,mark size=2.6pt] table[x=t,y=to_bot]{data/io_ips_log.csv}; \addlegendentry{packets answered to the bot}
+\draw[accentblue,dashed] (axis cs:19.22,0.8) -- (axis cs:19.22,5000) node[pos=0.92,left,font=\scriptsize,align=right]{block\\19.22\,s};
+\end{axis}
+\end{tikzpicture}
+\caption{IPS run: the bot keeps sending (21\,066 packets) but the house stops answering at the block (12 replies in total, the last at 19.15\,s).}
+\end{figure}
+
+\textbf{Timeline of the block.} The IPS was switched on at 15.5\,s. The first Telnet SYN of the scan raised SID 1000002 at \textbf{19.14\,s} (packet time); the responder logged \texttt{BLOCKED 172.30.0.66} at \textbf{19.22\,s}, i.e.\ about \textbf{80\,ms} later, and inserted:
+\begin{termbox}[iptables -S DOCKER-USER (after the block)]
+\VerbatimInput[fontsize=\scriptsize]{data/iptables_ips.txt}
+\end{termbox}
+The first three rules keep the lab's control channel open (buttons and attacker log); the two \texttt{DROP} rules isolate the attacker. The firewall counters reached \textbf{21\,056 dropped packets} at the end of the run.
+
+\wsshot{accentblue}{IPS run — the last answers the bot ever receives}{ip.dst==172.30.0.66}{ws10_ips_last_replies.png}{Only 12 packets ever go back to the bot: the RST answers to the first scan probes. The list ends at 19.15\,s, the moment of the block.}
+\wsshot{accentblue}{IPS run — the attacker is knocking on a closed door}{ip.addr==172.30.0.66 && frame.time_relative > 19}{ws11_ips_bot_only.png}{After the block only the bot's packets remain. Wireshark marks them \texttt{[TCP Retransmission]} (black rows, "Bad TCP" colouring rule): no SYN-ACK ever comes back. Wireshark still sees them because the capture point is in front of the firewall.}
+\wsshot{accentblue}{IPS run — the door is re-locked and stays locked}{mqtt.topic contains "door/lock"}{ws12_ips_door_relock.png}{Frame 25: the owner's app (\ip{172.30.0.5}) sends \texttt{LOCK} (the reset before the run); the lock confirms \texttt{LOCKED}, and keeps reporting \texttt{LOCKED} every ≈10\,s for the rest of the run. No \texttt{home/door/lock/set} message from \ip{.66} exists in this capture.}
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{Y c c}
+\toprule
+Same attack, recorded & IDS run & IPS run\\\midrule
+Root shells obtained on the camera & \textcolor{accentred}{1} & \textcolor{accentgreen}{0}\\
+Attacker logins on the broker & \textcolor{accentred}{1} & \textcolor{accentgreen}{0}\\
+Malicious MQTT commands delivered (UNLOCK, 35\,°C) & \textcolor{accentred}{2} & \textcolor{accentgreen}{0}\\
+Door state at the end & \textcolor{accentred}{UNLOCKED} & \textcolor{accentgreen}{LOCKED}\\
+Heating target at the end & \textcolor{accentred}{35\,°C} & \textcolor{accentgreen}{21\,°C}\\
+Packets answered to the attacker & 17\,853 (broker) + 173 (camera) & \textcolor{accentgreen}{12 (before the block)}\\
+Attacker packets dropped by the firewall & 0 & \textcolor{accentgreen}{21\,056}\\
+Suricata alerts (distinct signatures) & 11 & 4\\
+\bottomrule
+\end{tabularx}
+\caption{Effect of the IPS on the same attack.}\label{tab:compare}
+\end{table}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{r r Y P{4.2cm} r}
+\toprule
+t (s) & SID & Alert & Source $\rightarrow$ destination & \#\\\midrule
+4.7 & 1000011 & MQTT heating setpoint changed by a non-app client & \texttt{172.30.0.10} $\rightarrow$ \texttt{172.30.0.21:38267} & 1 \\
+19.1 & 1000002 & Telnet connection to an IoT device (Mirai vector) & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:23} & 1 \\
+19.6 & 1000001 & Recon - TCP port scan against the IoT subnet & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.22:443} & 1 \\
+34.9 & 1000010 & DDoS - SYN flood against the MQTT broker & \texttt{172.30.0.66} $\rightarrow$ \texttt{172.30.0.10:1883} & 6 \\
+\bottomrule
+\end{tabularx}
+\caption{Suricata alerts of the IPS run. After the block, Suricata still sees the flood (it observes packets before the firewall). The alert at 4.7\,s is the broker relaying the app's legitimate set-point, discussed in Section~\ref{sec:discussion}.}\label{tab:alerts-ips}
+\end{table}
+\begin{resultbox}
+\textbf{The IPS stopped the attack at its first step.} Brute force (\texttt{connection failed — TimeoutError}), hijack (\texttt{broker unreachable}) and flood all failed; the house never answered again. Note that Suricata still raised the flood alert during the IPS run: it observes the packets before the firewall drops them, exactly like Wireshark.
+\end{resultbox}
+
+\subsection{The presentation during the live attack}
+\begin{figure}[H]\centering
+\begin{subfigure}{\linewidth}\centering\slideimg{slide-10.jpg}\caption{Live attack (IDS mode): door open, heating 35\,°C, camera compromised, ML gauge at 100, alerts and attacker terminal.}\end{subfigure}\\[6pt]
+\begin{subfigure}{\linewidth}\centering\slideimg{slide-17.jpg}\caption{IPS mode: the shield is up, the bot is "BLOCKED by IPS", the flood dies at the shield, the door stays locked; the table compares the two recorded runs.}\end{subfigure}
+\caption{Screenshots of the presentation connected to the live lab.}
+\end{figure}
+
+% =====================================================================  7 DISCUSSION
+\clearpage
+\clearpage
+\section{Discussion and limitations}\label{sec:discussion}
+
+\subsection{What the results show}
+\begin{itemize}
+  \item \textbf{Wireshark} gave complete, human-readable evidence of every step (passwords, the shell session, the UNLOCK command, the flood), but only manually and after the fact.
+  \item \textbf{Signature detection} (Suricata) was precise and explained each step of the kill chain, including the low-volume MQTT abuse that the ML missed.
+  \item \textbf{Anomaly detection} caught the volumetric stages without knowing them in advance, which is the key property for unknown attacks.
+  \item \textbf{Prevention} turned detection into protection within about 80\,ms of the first malicious packet.
+\end{itemize}
+
+\subsection{Limitations and differences from a real deployment}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{Y Y}
+\toprule
+In our lab & In reality\\\midrule
+devices are Python programs & real firmware on ARM/MIPS chips\\
+flat network, the attacker is inside the LAN & the attacker is on the Internet; Telnet exposed through port forwarding or UPnP\\
+one bot, ≈2\,500 SYN/s & hundreds of thousands of bots, terabits per second, absorbed upstream (ISP, CDN scrubbing)\\
+ML learns for 30\,s & learning over days or weeks, concept drift, periodic retraining, offline evaluation on labelled data\\
+IPS = active response (host block) & inline IPS on the gateway (NFQUEUE / AF\_PACKET IPS) plus a SIEM and a SOC\\
+no encryption on purpose & with MQTT over TLS, payload rules stop working; detection moves to metadata and ML\\
+\bottomrule
+\end{tabularx}
+\caption{Lab versus reality.}
+\end{table}
+
+\subsection{Issues found during the project}
+\begin{itemize}
+  \item \textbf{Inline IPS on Docker Desktop.} NFQUEUE did not deliver bridged packets to Suricata in the WSL2 VM (Section~\ref{sec:ips}); we documented the inline ruleset and used active response.
+  \item \textbf{Unrealistic first SYN flood.} Our first flood was answered by the attacker's own kernel with a RST for every SYN-ACK, so the broker never kept half-open connections and the I/O graph showed three times the real flood rate. The bot now suppresses its outbound RSTs.
+  \item \textbf{False alerts from the broker's forwarding.} Rules 1000009, 1000011 and 1000012 match "a command not sent by the app". In MQTT the \emph{broker} forwards every command to the device, so a legitimate command sent by the app also matches when the broker relays it (in the IPS run, SID 1000011 fired at 4.7\,s when the broker relayed the app's \texttt{21} to the thermostat). It never causes a wrong block, because the broker and the devices are trusted by the responder, but it adds noise. The fix is to exclude the broker as a source: \texttt{alert mqtt ![172.30.0.5,172.30.0.10] any -> any any (...)}.
+  \item \textbf{Isolation Forest threshold.} With only ≈28 training windows and a threshold set at the maximum training score plus a margin, the forest's score stayed below its threshold in these runs; the per-feature baseline made every decision. A longer learning period and a percentile-based threshold would make the forest contribute; it would also be the place to add an "unseen host pair" feature, which would catch the MQTT hijack.
+  \item \textbf{An IPS does not undo damage.} Enabling IPS after a successful attack does not re-lock the door: restoring the house is a separate step (the Reset of the demo, incident response in reality).
+\end{itemize}
+
+\subsection{Where IDS/IPS struggle in general}
+\textbf{Encryption} hides payloads from content rules; \textbf{evasion} (slow scans under thresholds, distributed bots, fragmentation, legitimate stolen credentials as in the Verkada case); \textbf{false positives}, which turn an IPS into an outage; \textbf{scale} (terabit floods must be absorbed upstream); \textbf{ageing signatures} that need constant updates; and the IPS itself becoming a \textbf{single point of failure}.
+
+% =====================================================================  8 DEFENCE & SOTA
+\clearpage
+\section{Protection mechanisms and state of the art}\label{sec:defence}
+
+\subsection{Defence in depth for IoT}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{4.6cm} Y}
+\toprule
+Measure & Effect on our attack\\\midrule
+Unique passwords per device, no defaults & the brute force fails at step 2\\
+Disable Telnet and unused services & nothing to brute-force; recon finds only the broker\\
+MQTT over TLS (8883), per-device accounts or certificates, ACLs & passwords no longer readable; a stolen camera account could not command the door\\
+Network segmentation (IoT VLAN), deny device-to-device by default; MUD profiles (RFC 8520~\cite{mud}) & the camera could not reach the broker's command topics nor be scanned laterally\\
+Signed firmware updates & the outdated, vulnerable firmware is replaced\\
+NIDS / IPS + anomaly detection at the gateway, alerts to a SIEM, automated response & every step detected; the attacker cut off in ≈80\,ms (Section~\ref{sec:results})\\
+\bottomrule
+\end{tabularx}
+\caption{Protection mechanisms and what they would have prevented.}
+\end{table}
+
+\subsection{Regulation}
+\begin{itemize}
+  \item \textbf{ETSI EN 303 645} — baseline security requirements for consumer IoT; its first provision forbids universal default passwords~\cite{etsi}.
+  \item \textbf{UK PSTI Act 2022} — in force since 29 April 2024: default passwords banned for consumer connectable products~\cite{psti}.
+  \item \textbf{EU Cyber Resilience Act} — in force since 10 December 2024; \textbf{reporting of actively exploited vulnerabilities and severe incidents is mandatory since 11 September 2026}; the remaining essential requirements apply from 11 December 2027~\cite{cra}.
+  \item \textbf{US Cyber Trust Mark} — voluntary FCC security label for smart devices~\cite{trustmark}.
+\end{itemize}
+
+\subsection{State of the art (2024–2026)}\label{sec:sota}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{3.2cm} Y}
+\toprule
+Area & Representative work\\\midrule
+Benchmark datasets & \textbf{N-BaIoT} (2018): nine real devices infected by Mirai and BASHLITE~\cite{nbaiot}; \textbf{TON\_IoT} (UNSW): IoT/IIoT telemetry and network traces~\cite{toniot}; \textbf{CICIoT2023}: 33 attacks in 7 classes on a 105-device topology~\cite{ciciot}\\
+Unsupervised / online models & \textbf{Kitsune} (NDSS 2018): online ensemble of autoencoders running on a Raspberry Pi~\cite{kitsune}; Isolation Forest~\cite{iforest}\\
+Deep learning & CNN, LSTM and Transformer models on flows; graph neural networks on host-interaction graphs; LLM-assisted alert triage and explanation (e.g.\ XG-NID, 2024~\cite{xgnid})\\
+Deployment & \textbf{federated learning} — devices train locally and share models, not data (DÏoT, ICDCS 2019~\cite{diot}); \textbf{TinyML} detection on microcontrollers; \textbf{eBPF/XDP} filtering at the network driver at millions of packets/s; Suricata 8's experimental firewall mode~\cite{suricata8}\\
+Open problems & generalisation across networks (models scoring 99\,\% on one dataset often collapse on another), adversarial evasion, explainability for analysts, encrypted traffic, labelling cost\\
+\bottomrule
+\end{tabularx}
+\caption{State of the art in IoT intrusion detection.}
+\end{table}
+Our design (signatures + unsupervised anomaly detection + automated response at the gateway) follows the hybrid approach that production systems adopt precisely because of these open problems.
+
+% =====================================================================  9 CONCLUSION
+\clearpage
+\section{Conclusion and future work}
+We built a reproducible smart-home laboratory and showed, with recorded evidence, the full life cycle of an IoT attack and of its defence: a Mirai-style attacker took over a camera with a real factory password, stole the house's MQTT credentials, unlocked the door and flooded the broker; Wireshark exposed every step; Suricata detected every step with twelve protocol-aware rules; an unsupervised detector recognised the volumetric stages within a second; and the IPS cut the attacker off about 80\,ms after its first packet, so that the same attack obtained no shell, sent no command and left the door locked.
+
+\begin{keybox}[title={In one sentence:}]
+\emph{see} it with Wireshark, \emph{detect} it with Suricata, \emph{stop} it with the IPS, and catch the \emph{unknown} with machine learning — no single tool is enough, together they protected the door.
+\end{keybox}
+
+\textbf{Future work.} (1) A "hardened mode" (MQTT over TLS, per-device accounts and ACLs) to show prevention by design; (2) inline IPS on a native Linux gateway with \texttt{ips.rules}; (3) offline evaluation of the detector on CICIoT2023 with precision, recall and false-positive rate, longer learning and novelty features; (4) automated tests and CI for the rules and the analysis tools; (5) the fix of the broker-forwarding false alerts described in Section~\ref{sec:discussion}.
+
+% =====================================================================  REFERENCES
+\newpage
+\begin{thebibliography}{99}\small
+\addcontentsline{toc}{section}{References}
+\setlength{\itemsep}{2pt}
+\bibitem{iotanalytics} IoT Analytics, \emph{Number of connected IoT devices}, 2025. \url{https://iot-analytics.com/number-connected-iot-devices/}
+\bibitem{aisuru} Cloudflare, \emph{Aisuru botnet: early October attacks escalate into record-setting DDoS activity}, 2025. \url{https://www.cloudflare.com/threat-intelligence/research/report/aisuru-botnet}
+\bibitem{aisuru314} BleepingComputer, \emph{Aisuru botnet sets new record with 31.4 Tbps DDoS attack}. \url{https://www.bleepingcomputer.com/news/security/aisuru-botnet-sets-new-record-with-314-tbps-ddos-attack/}
+\bibitem{azure} Security Affairs, \emph{Microsoft mitigated the largest cloud DDoS ever recorded, 15.7 Tbps}, 2025. \url{https://securityaffairs.com/184749/cyber-crime/microsoft-mitigated-the-largest-cloud-ddos-ever-recorded-15-7-tbps.html}
+\bibitem{antonakakis} M.~Antonakakis et al., \emph{Understanding the Mirai Botnet}, USENIX Security Symposium, 2017. \url{https://www.usenix.org/conference/usenixsecurity17/technical-sessions/presentation/antonakakis}
+\bibitem{mirai-src} Mirai source code (archived copy). \url{https://github.com/jgamblin/Mirai-Source-Code}
+\bibitem{mirai-wiki} Wikipedia, \emph{Mirai (malware)}. \url{https://en.wikipedia.org/wiki/Mirai_(malware)}
+\bibitem{dyn-wiki} Wikipedia, \emph{DDoS attacks on Dyn}. \url{https://en.wikipedia.org/wiki/DDoS_attacks_on_Dyn}
+\bibitem{level3map} DownDetector, \emph{Level3 Outage Map (US) — 21 October 2016}, Wikimedia Commons, CC BY-SA 4.0. \url{https://commons.wikimedia.org/wiki/File:Level3_Outage_Map_(US)_-_21_October_2016.png}
+\bibitem{fishtank} SecurityWeek, \emph{Hacked smart fish tank exfiltrated data to a rare external destination}, 2017. \url{https://www.securityweek.com/hacked-smart-fish-tank-exfiltrated-data-rare-external-destination/}
+\bibitem{verkada} Bloomberg, \emph{Hackers expose Tesla, jails in breach of 150,000 security cams}, 9 March 2021. \url{https://www.bloomberg.com/news/articles/2021-03-09/hackers-expose-tesla-jails-in-breach-of-150-000-security-cams}
+\bibitem{owasp} OWASP, \emph{Internet of Things Project — IoT Top 10 (2018)}. \url{https://owasp.org/www-project-internet-of-things/}
+\bibitem{nist80094} K.~Scarfone, P.~Mell, \emph{Guide to Intrusion Detection and Prevention Systems (IDPS)}, NIST SP 800-94. \url{https://csrc.nist.gov/pubs/sp/800/94/final}
+\bibitem{mqtt} OASIS, \emph{MQTT Version 3.1.1}. \url{https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html} — see also \url{https://mqtt.org/mqtt-specification/}
+\bibitem{coap} Z.~Shelby et al., \emph{The Constrained Application Protocol (CoAP)}, RFC 7252. \url{https://www.rfc-editor.org/rfc/rfc7252}
+\bibitem{suricata-docs} OISF, \emph{Suricata documentation}, including MQTT keywords. \url{https://docs.suricata.io/} — \url{https://docs.suricata.io/en/latest/rules/mqtt-keywords.html}
+\bibitem{suricata8} OISF, \emph{Suricata 8.0.0 released}, July 2025. \url{https://forum.suricata.io/t/suricata-8-0-0-released/5854}
+\bibitem{suricata-ips} OISF, \emph{Setting up IPS/inline for Linux}. \url{https://docs.suricata.io/en/latest/setting-up-ipsinline-for-linux.html}
+\bibitem{snort} Cisco Talos, \emph{Snort 3}. \url{https://www.snort.org/}
+\bibitem{zeek} The Zeek Project, \emph{Zeek network security monitor}. \url{https://zeek.org/}
+\bibitem{iforest} F.~T.~Liu, K.~M.~Ting, Z.-H.~Zhou, \emph{Isolation Forest}, IEEE ICDM, 2008. doi:10.1109/ICDM.2008.17
+\bibitem{kitsune} Y.~Mirsky, T.~Doitshman, Y.~Elovici, A.~Shabtai, \emph{Kitsune: An Ensemble of Autoencoders for Online Network Intrusion Detection}, NDSS, 2018. \url{https://arxiv.org/abs/1802.09089}
+\bibitem{nbaiot} Y.~Meidan et al., \emph{N-BaIoT: Network-based Detection of IoT Botnet Attacks Using Deep Autoencoders}, IEEE Pervasive Computing, 2018. \url{https://arxiv.org/abs/1805.03409}
+\bibitem{diot} T.~D.~Nguyen et al., \emph{DÏoT: A Federated Self-learning Anomaly Detection System for IoT}, IEEE ICDCS, 2019. \url{https://arxiv.org/abs/1804.07474}
+\bibitem{ciciot} E.~C.~P.~Neto et al., \emph{CICIoT2023: A Real-Time Dataset and Benchmark for Large-Scale Attacks in IoT Environment}, Sensors 23(13):5941, 2023. \url{https://www.unb.ca/cic/datasets/iotdataset-2023.html}
+\bibitem{toniot} N.~Moustafa, \emph{TON\_IoT datasets}, UNSW Canberra. \url{https://research.unsw.edu.au/projects/toniot-datasets}
+\bibitem{xgnid} \emph{XG-NID: Dual-Modality Network Intrusion Detection using a Heterogeneous Graph Neural Network and Large Language Model}, 2024. \url{https://arxiv.org/abs/2408.16021}
+\bibitem{mud} E.~Lear, R.~Droms, D.~Romascanu, \emph{Manufacturer Usage Description Specification}, RFC 8520. \url{https://www.rfc-editor.org/rfc/rfc8520}
+\bibitem{etsi} ETSI, \emph{EN 303 645 — Cyber Security for Consumer Internet of Things}. \url{https://www.etsi.org/technologies/consumer-iot-security}
+\bibitem{psti} UK Parliament, \emph{Product Security and Telecommunications Infrastructure Act 2022}. \url{https://www.legislation.gov.uk/ukpga/2022/46}
+\bibitem{cra} European Commission, \emph{Cyber Resilience Act — reporting obligations}. \url{https://digital-strategy.ec.europa.eu/en/policies/cra-reporting}
+\bibitem{trustmark} U.S. Federal Communications Commission, \emph{U.S. Cyber Trust Mark}. \url{https://www.fcc.gov/CyberTrustMark}
+\bibitem{wsug} Wireshark Foundation, \emph{Wireshark User's Guide} and MQTT display-filter reference. \url{https://www.wireshark.org/docs/wsug_html_chunked/} — \url{https://www.wireshark.org/docs/dfref/m/mqtt.html}
+\bibitem{mosquitto} Eclipse Foundation, \emph{Eclipse Mosquitto} and Docker image. \url{https://mosquitto.org/} — \url{https://hub.docker.com/_/eclipse-mosquitto}
+\bibitem{jasonish} J.~Ish, \emph{Suricata Docker image}. \url{https://hub.docker.com/r/jasonish/suricata}
+\bibitem{pyimage} Docker official image \emph{python}. \url{https://hub.docker.com/_/python}
+\bibitem{paho} Eclipse Paho MQTT Python client. \url{https://eclipse.dev/paho/}
+\bibitem{scapy} Scapy. \url{https://scapy.net/}
+\bibitem{sklearn} scikit-learn, \emph{IsolationForest}. \url{https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html}
+\bibitem{aiohttp} aiohttp. \url{https://docs.aiohttp.org/}
+\bibitem{tcpdump} tcpdump \& libpcap. \url{https://www.tcpdump.org/}
+\bibitem{threejs} Three.js. \url{https://threejs.org/}
+\bibitem{docker} Docker. \url{https://www.docker.com/}
+\bibitem{repo} Project repository: R.~M.~Fouad, S.~M.~Elamine, B.~Merwane, F.~M.~Ali, \emph{Smart House in Siege}. \url{https://github.com/fouad3966/Smart-house-in-seige}
+\bibitem{online} Online presentation (GitHub Pages, replay mode). \url{https://fouad3966.github.io/Smart-house-in-seige/}
+\bibitem{yt1} Video used in the presentation: \emph{The Story of the Mirai Botnet}. \url{https://www.youtube.com/watch?v=MELgKKtYfpQ}
+\bibitem{yt2} Video used in the presentation: \emph{MQTT — to encrypt or not? How your data is exposed without TLS}. \url{https://www.youtube.com/watch?v=kJPbaJyaF0Q}
+\end{thebibliography}
+
+% =====================================================================  APPENDICES
+\newpage
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\clearpage
+\section{Reproducing the lab}\label{app:run}
+\begin{termbox}[Windows (PowerShell), from the repository folder]
+git clone https://github.com/fouad3966/Smart-house-in-seige.git\\
+cd Smart-house-in-seige\\
+powershell -ExecutionPolicy Bypass -File .\textbackslash lab\textbackslash start.ps1 \hfill\# build + start + wait for the ML\\
+powershell -ExecutionPolicy Bypass -File .\textbackslash lab\textbackslash install-wireshark-button.ps1 \hfill\# once per PC\\
+\# open http://localhost:8080 (F = fullscreen, H = help)\\
+docker compose -f .\textbackslash lab\textbackslash docker-compose.yml down \hfill\# stop\\
+powershell -ExecutionPolicy Bypass -File .\textbackslash publish-pages.ps1 \hfill\# update the online version
+\end{termbox}
+Online presentation (replay mode, nothing to install): \url{https://fouad3966.github.io/Smart-house-in-seige/}.
+\begin{termbox}[Linux / macOS]
+cd Smart-house-in-seige/lab \&\& ./start.sh
+\end{termbox}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{2.2cm} Y}
+\toprule
+Key & Action (demo slides)\\\midrule
+\kbd{R} \kbd{B} \kbd{J} \kbd{D} & recon, brute force, MQTT hijack, SYN flood\\
+\kbd{A} & full kill chain (about 45\,s)\\
+\kbd{I} / \kbd{0} & IPS on/off / reset the house (also aborts a running attack)\\
+\kbd{M} / \kbd{W} & re-learn the ML baseline / open live Wireshark\\
+\bottomrule
+\end{tabularx}
+\caption{Keyboard shortcuts of the presentation.}
+\end{table}
+Lab HTTP API (localhost only): \texttt{POST /api/attack/\{recon|bruteforce|hijack|flood|full\}}, \texttt{POST /api/ips/\{on|off\}}, \texttt{POST /api/reset}, \texttt{POST /api/ml/retrain}, \texttt{GET /api/state}, WebSocket \texttt{/ws}.
+
+\clearpage
+\section{Suricata rules}\label{app:rules}
+\begin{termbox}[lab/suricata/rules/ids.rules — detection rules (loaded)]
+\VerbatimInput[fontsize=\tiny,breaklines=true,breakanywhere=true]{../lab/suricata/rules/ids.rules}
+\end{termbox}
+\begin{termbox}[lab/suricata/rules/ips.rules — inline drop variant (reference)]
+\VerbatimInput[fontsize=\tiny,breaklines=true,breakanywhere=true]{../lab/suricata/rules/ips.rules}
+\end{termbox}
+
+\clearpage
+\section{Wireshark display filters used}
+\begin{table}[H]\centering\footnotesize
+\begin{tabularx}{\linewidth}{P{10.6cm} Y}
+\toprule
+Filter & Shows\\\midrule
+\filt{mqtt} / \filt{mqtt.msgtype == 3} & all MQTT / only PUBLISH\\
+\filt{mqtt.msgtype == 1} & logins (CONNECT) with user name and password\\
+\filt{mqtt.passwd} & every packet carrying a password\\
+\filt{mqtt.msgtype == 8} & subscriptions (the bot's \texttt{\#})\\
+\filt{tcp.flags.syn==1 && tcp.flags.ack==0} & new connection attempts (scan, flood)\\
+\filt{tcp.flags.syn==1 && tcp.flags.ack==1 && ip.dst==172.30.0.66} & open ports found by the scan\\
+\filt{tcp.flags.reset==1 && ip.dst==172.30.0.66} & closed ports\\
+\filt{telnet.data contains "incorrect"} & failed login attempts\\
+\filt{telnet.data contains "vizxv"} & the winning password (then Follow › TCP Stream)\\
+\filt{telnet.data contains "mqtt_pass"} & the credential leak\\
+\filt{mqtt.topic contains "lock" && ip.src==172.30.0.66} & the UNLOCK command\\
+\filt{mqtt.topic == "home/door/lock/state" && mqtt.msg == "LOCKED"} & the lock reporting LOCKED (exact match)\\
+\filt{tcp.dstport==1883 && tcp.flags.syn==1 && tcp.flags.ack==0} & the SYN flood\\
+\filt{ip.dst==172.30.0.66} & replies to the bot (stop at the IPS block)\\
+\filt{ip.addr==172.30.0.66} & everything the attacker did\\
+\bottomrule
+\end{tabularx}
+\caption{Filter cheat sheet (all verified with TShark on the recorded captures).}
+\end{table}
+\textbf{Colours.} Dark red rows with yellow text are Wireshark's "TCP RST" rule (resets: closed ports during the scan); black rows with red text are the "Bad TCP" rule (retransmissions, out-of-order or reused ports during the flood and after the block). The reason is shown under \emph{Frame › [Coloring Rule Name]}; \emph{Analyze › Expert Information} lists them all (6\,814 out-of-order and 142 RST warnings in the IDS run).
+
+\clearpage
+\section{Project files and their content}\label{app:files}
+All files of the repository (\url{https://github.com/fouad3966/Smart-house-in-seige}), with their number of lines and what they contain.
+{\small
+\begin{xltabular}{\linewidth}{P{5.2cm} r Y}
+\toprule
+File & Lines & Content\\\midrule
+\endfirsthead
+\toprule
+File & Lines & Content\\\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{3}{l}{\cellcolor{rowgray}\textbf{Documentation and repository}}\\
+\texttt{README.md} & 214 & how to install and run the project on Windows, Linux and macOS; requirements, keys, API, troubleshooting, structure\\
+\texttt{SIMULATION.md} & 476 & how the whole simulation works: images and their sources, network, protocols, attack, IDS, IPS, ML, data flow, Wireshark\\
+\texttt{PRESENTATION\_GUIDE.md} & 355 & rehearsal guide for the team: timing, demo runbook, Wireshark steps, backup plans, likely questions\\
+\texttt{publish-pages.ps1} & 16 & publishes \texttt{website/} to the \texttt{gh-pages} branch (GitHub Pages)\\
+\texttt{.gitattributes} & 12 & keeps Linux line endings on scripts used inside containers\\
+\texttt{.gitignore} & 17 & excludes build files and local recordings\\
+\multicolumn{3}{l}{\cellcolor{rowgray}\textbf{Lab — orchestration and helper scripts (\texttt{lab/})}}\\
+\texttt{docker-compose.yml} & 129 & the 9 services, the \texttt{br-iot} network (172.30.0.0/24), IP addresses, capabilities, volumes, localhost-only port 8080\\
+\texttt{start.ps1} / \texttt{start.sh} & 50 / 18 & one-command start: Docker check, build (with offline fallback), waits for the ML model, resets the house, opens the page, starts the Wireshark helper\\
+\texttt{wireshark-live.bat} & 25 & streams \texttt{tcpdump} from the lab into Wireshark (auto-scroll), stops leftover streams first\\
+\texttt{wireshark-helper.ps1} & 37 & local helper on \texttt{127.0.0.1:8091} that the slides' Wireshark button calls\\
+\texttt{install-wireshark-button.ps1} & 54 & one-time setup: helper auto-start at login and \texttt{iotlab-wireshark:} link (per user, removable)\\
+\texttt{record.bat} & 7 & records the smart-home traffic to \texttt{lab/captures/<name>.pcap}\\
+\multicolumn{3}{l}{\cellcolor{rowgray}\textbf{Lab — smart home and attacker}}\\
+\texttt{hub/mosquitto.conf} & 13 & broker configuration, deliberately weak (port 1883 without TLS, no ACL)\\
+\texttt{hub/entrypoint.sh} & 8 & creates the shared \texttt{home} account and starts Mosquitto\\
+\texttt{devices/device.py} & 182 & thermostat, door lock, plug and camera (fake Telnet login + BusyBox shell, HTTP page, clear-text config file)\\
+\texttt{devices/Dockerfile} & 6 & Python 3.11-slim + paho-mqtt\\
+\texttt{attacker/attacker.py} & 325 & recon, Telnet brute force (Mirai list), MQTT hijack, SYN flood with RST suppression; HTTP API, \texttt{/stop}, subnet guard\\
+\texttt{attacker/Dockerfile} & 9 & Python + paho-mqtt + Scapy + iptables\\
+\multicolumn{3}{l}{\cellcolor{rowgray}\textbf{Lab — defence}}\\
+\texttt{suricata/rules/ids.rules} & 27 & the 12 detection rules (loaded)\\
+\texttt{suricata/rules/ips.rules} & 28 & the inline \texttt{drop} variant for a real Linux gateway (reference)\\
+\texttt{suricata/entrypoint.sh} & 34 & configures Suricata 8.0.8 on \texttt{br-iot} (HOME\_NET, rules) and starts the responder\\
+\texttt{suricata/responder.py} & 126 & the IPS: alert $\rightarrow$ \texttt{iptables DROP}, trusted list, control channel, dropped-packet counters, clean-up\\
+\texttt{suricata/Dockerfile} & 7 & \texttt{jasonish/suricata:8.0.8} + iptables\\
+\texttt{ml/detector.py} & 185 & packet sensor, 10 features per second, Isolation Forest + baseline, gauge, retrain on demand, flows for the 3D view\\
+\texttt{ml/Dockerfile} & 7 & Python + Scapy + scikit-learn + NumPy + tcpdump\\
+\texttt{monitor/monitor.py} & 286 & owner's MQTT app, WebSocket bridge, Suricata alert tail, REST API, web server of the presentation\\
+\texttt{monitor/Dockerfile} & 7 & Python + aiohttp + paho-mqtt\\
+\texttt{tools/analyze\_pcap.py} & 137 & Wireshark-style statistics from a capture (I/O series, protocols, conversations, MQTT logins/commands, Telnet session) for the slides\\
+\texttt{captures/run\_ips.pcap} & — & recorded IPS run used by the slides (2.1\,MB)\\
+\multicolumn{3}{l}{\cellcolor{rowgray}\textbf{Presentation (\texttt{website/})}}\\
+\texttt{index.html} & 563 & the 23 slides, the dashboard (HUD), help overlay, online notice\\
+\texttt{css/style.css} & 242 & visual design (dark theme, cards, HUD, step cards, responsive rules)\\
+\texttt{js/deck.js} & 157 & slide engine: navigation, keyboard, camera per slide, WebGL fallback, Wireshark button, copy buttons\\
+\texttt{js/scene.js} & 435 & Three.js scene: house, devices, attacker, animated packets, IPS shield, door, bloom effect\\
+\texttt{js/live.js} & 433 & WebSocket link to the lab, dashboard updates, and the built-in simulation / online replay\\
+\texttt{js/charts.js} & 158 & evidence charts from the captures and the Isolation Forest animation\\
+\texttt{data/evidence.js} (+ 2 JSON) & — & numbers extracted from the recorded IDS and IPS captures\\
+\texttt{assets/captures/}\newline\texttt{smart-home-attack.pcap} & — & the recorded IDS run, downloadable from the slides (4.2\,MB)\\
+\texttt{assets/img/}\newline\texttt{level3-outage-map-2016-10-21.png} & — & Dyn outage map (DownDetector, CC BY-SA 4.0)\\
+\texttt{vendor/three/} & — & Three.js r170 (98 files, MIT licence), bundled for offline use\\
+\texttt{serve-offline.bat}, \texttt{.nojekyll} & 6 / 0 & local server without Docker; GitHub Pages setting\\
+\multicolumn{3}{l}{\cellcolor{rowgray}\textbf{This report (\texttt{report/})}}\\
+\texttt{report.tex}, \texttt{report.pdf} & — & LaTeX source (XeLaTeX) and the compiled report\\
+\texttt{build.ps1} & — & compiles the report and installs missing MiKTeX packages\\
+\texttt{data/} & — & reference captures (\texttt{report\_ids.pcap}, \texttt{report\_ips.pcap}), Suricata alerts, logs, firewall rules, TShark outputs, CSV series\\
+\texttt{figures/} & — & the 12 Wireshark screenshots and the 23 slide screenshots\\
+\end{xltabular}}
+
+
+\clearpage
+\section{Requirements verification checklist}\label{app:checklist}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{c P{4.2cm} Y P{2.4cm}}
+\toprule
+ & Requirement & Evidence in this project & Where\\\midrule
+\textcolor{accentgreen}{\faCheck} & Operating principles of IDS/IPS & definitions, placement, detection methods, tools; Isolation Forest; rule anatomy & §\ref{sec:idsips}, slides 13–15, 19\\
+\textcolor{accentgreen}{\faCheck} & Main vulnerabilities & OWASP IoT Top 10, protocol weaknesses, 5 deliberate weaknesses shown on the wire & §\ref{sec:vulns}, §\ref{sec:weak}, slides 5, 7\\
+\textcolor{accentgreen}{\faCheck} & Attack scenarios & Mirai kill chain, 5 real incidents, 4 stages executed and recorded & §\ref{sec:incidents}, §\ref{sec:attacker}, §\ref{sec:results}\\
+\textcolor{accentgreen}{\faCheck} & Protection mechanisms & 12 Suricata rules, IPS responder, ML detector, defence in depth, regulation & §\ref{sec:suricata}–§\ref{sec:ml}, §\ref{sec:defence}\\
+\textcolor{accentgreen}{\faCheck} & Practical demonstration & live Docker lab driven from the slides; online replay; recorded runs & §\ref{sec:lab}, §\ref{sec:presentation}, §\ref{sec:results}\\
+\textcolor{accentgreen}{\faCheck} & Traffic analysis with Wireshark & 12 screenshots, dissections, Follow TCP Stream, I/O graph, conversations, filter cheat sheet & §\ref{sec:results}, App.~C\\
+\textcolor{accentgreen}{\faCheck} & Anomaly detection & unsupervised detector, results and limits & §\ref{sec:ml}, §\ref{sec:results}, §\ref{sec:discussion}\\
+\textcolor{accentgreen}{\faCheck} & State of the art & datasets, models, deployment trends, open problems & §\ref{sec:sota}, slide 20\\
+\textcolor{accentgreen}{\faCheck} & References and links & 47 numbered references with URLs; sources on every slide & References\\
+\textcolor{accentgreen}{\faCheck} & Reproducibility & GitHub repository, one-command start, file inventory, online version & App.~\ref{app:run}, App.~\ref{app:files}\\
+\bottomrule
+\end{tabularx}
+\caption{Verification of the assignment requirements.}
+\end{table}
+
+\clearpage
+\section{Glossary}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{P{3.4cm} Y}
+\toprule
+Term & Meaning\\\midrule
+IDS / IPS & Intrusion Detection System (alerts) / Intrusion Prevention System (alerts and blocks)\\
+NIDS / HIDS & network-based (on the wire) / host-based (on the device) intrusion detection\\
+Signature & pattern of a known attack, written as a rule\\
+Anomaly detection & model of normal behaviour; deviations are flagged\\
+SID & Signature ID, the unique number of a Suricata rule\\
+EVE JSON & Suricata's event log format\\
+MQTT broker / topic & server relaying all messages / hierarchical "address" of a message\\
+ACL & Access Control List: who may publish or subscribe to which topic\\
+SPAN / TAP & switch port or device that copies traffic to a sensor\\
+NFQUEUE & Linux mechanism that hands packets to a program for an accept/drop verdict\\
+SYN flood & many TCP connection requests never completed, filling the victim's half-open queue\\
+Kill chain & sequence of steps of an attack (scan, access, abuse, impact)\\
+Isolation Forest & unsupervised algorithm isolating anomalies with random splits\\
+z-score & number of standard deviations between a value and its average\\
+pcap & packet capture file format opened by Wireshark\\
+GitHub Pages & GitHub's static website hosting, used for the online presentation\\
+\bottomrule
+\end{tabularx}
+\caption{Glossary.}
+\end{table}
+
+\clearpage
+\section{The presentation slides}\label{app:slides}
+\begin{figure}[H]\centering
+\foreach \i in {01,02,03,04,05,06,07,08,09,10,11,12}{\begin{minipage}{0.32\linewidth}\centering\slideimg[\linewidth]{slide-\i.jpg}\\[-1pt]{\tiny slide \i}\end{minipage}\hfill}
+\caption{Slides 1–12.}
+\end{figure}
+\begin{figure}[H]\centering
+\foreach \i in {13,14,15,16,17,18,19,20,21,22,23}{\begin{minipage}{0.32\linewidth}\centering\slideimg[\linewidth]{slide-\i.jpg}\\[-1pt]{\tiny slide \i}\end{minipage}\hfill}
+\caption{Slides 13–23.}
+\end{figure}
+
+\end{document}

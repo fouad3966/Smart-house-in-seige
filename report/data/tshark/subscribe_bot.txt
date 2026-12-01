@@ -1,0 +1,10 @@
+MQ Telemetry Transport Protocol, Subscribe Request
+    Header Flags: 0x82, Message Type: Subscribe Request
+        1000 .... = Message Type: Subscribe Request (8)
+        .... 0010 = Reserved: 2
+    Msg Len: 6
+    Message Identifier: 1
+    Topic Length: 1
+    Topic: #
+    Requested QoS: At most once delivery (Fire and Forget) (0)
+

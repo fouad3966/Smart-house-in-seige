@@ -3,6 +3,9 @@
 **IoT Intrusion Detection: IDS/IPS, anomaly detection and traffic analysis with Wireshark.**
 Master 2 IoT course project. Team: Rabahi Mohamed Fouad · Saidane Mohamed Elamine · Bensalah Merwane · Feraoun Mohammed Ali.
 
+**▶ View the presentation online: https://fouad3966.github.io/Smart-house-in-seige/** (replay mode, nothing to install)
+**📄 Project report (PDF): [`report/report.pdf`](report/report.pdf)**
+
 A complete smart home runs in Docker on one laptop:
 - an MQTT broker, a thermostat, a door lock, an IP camera and a smart plug
 - a **Mirai-like attacker** that scans, brute-forces Telnet, hijacks MQTT to **unlock the door**, then floods the broker
@@ -14,6 +17,9 @@ A complete smart home runs in Docker on one laptop:
 |---|---|
 | [`SIMULATION.md`](SIMULATION.md) | how everything works: images, network, protocols, attack, IDS, IPS, ML, data flow |
 | [`PRESENTATION_GUIDE.md`](PRESENTATION_GUIDE.md) | the 15-minute talk: who says what, slide by slide, demo runbook, Wireshark steps, Q&A |
+| [`report/report.pdf`](report/report.pdf) | the full project report (54 pages): design, results with Wireshark evidence, references; LaTeX source in `report/` |
+
+**Updating the online version:** commit your changes on `main`, then run `powershell -ExecutionPolicy Bypass -File .\publish-pages.ps1` (publishes `website/` to the `gh-pages` branch).
 
 > ⚠️ **Educational use only.** All traffic stays inside an isolated Docker network (`172.30.0.0/24`). The weak passwords and open services are intentional and exist only in this lab. The attacker refuses any target outside that subnet.
 

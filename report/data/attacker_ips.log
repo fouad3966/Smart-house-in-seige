@@ -1,0 +1,16 @@
+2026-12-01T10:47:27.418890838Z [recon] Scanning 172.30.0.0/24 for exposed IoT services (Mirai looks for 23/2323)...
+2026-12-01T10:47:28.812920100Z [recon] 172.30.0.10 open: [1883]
+2026-12-01T10:47:28.813071550Z [recon] Telnet exposed on: nothing
+2026-12-01T10:47:30.814083344Z [bruteforce] recon found no Telnet host - trying the camera seen in an earlier scan
+2026-12-01T10:47:30.814121948Z [bruteforce] Telnet dictionary attack on 172.30.0.23:23 using Mirai's default-credential list
+2026-12-01T10:47:33.818128744Z [bruteforce] connection to 172.30.0.23:23 failed (TimeoutError) - blocked?
+2026-12-01T10:47:35.818942483Z [hijack] No creds looted this run - trying the password leaked in an earlier campaign
+2026-12-01T10:47:35.819013950Z [hijack] Connecting to broker 172.30.0.10:1883 as 'home' (plaintext MQTT, no TLS, no ACL)
+2026-12-01T10:47:40.823817691Z [hijack] broker unreachable (TimeoutError) - blocked?
+2026-12-01T10:47:42.824707448Z [flood] SYN flood -> 172.30.0.10:1883 for 12s (~2500 SYN/s, rate-limited lab version)
+2026-12-01T10:47:45.161168131Z [flood] 3750 SYN packets sent
+2026-12-01T10:47:47.169164315Z [flood] 7500 SYN packets sent
+2026-12-01T10:47:49.183884962Z [flood] 10750 SYN packets sent
+2026-12-01T10:47:51.199599672Z [flood] 14250 SYN packets sent
+2026-12-01T10:47:53.256948583Z [flood] 18000 SYN packets sent
+2026-12-01T10:47:54.956776997Z [flood] done - 21000 packets

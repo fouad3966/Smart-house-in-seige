@@ -1,0 +1,11 @@
+MQ Telemetry Transport Protocol, Publish Message
+    Header Flags: 0x30, Message Type: Publish Message, QoS Level: At most once delivery (Fire and Forget)
+        0011 .... = Message Type: Publish Message (3)
+        .... 0... = DUP Flag: Not set
+        .... .00. = QoS Level: At most once delivery (Fire and Forget) (0)
+        .... ...0 = Retain: Not set
+    Msg Len: 26
+    Topic Length: 18
+    Topic: home/door/lock/set
+    Message: 554e4c4f434b
+

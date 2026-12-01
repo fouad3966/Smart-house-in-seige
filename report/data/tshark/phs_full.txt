@@ -1,0 +1,14 @@
+
+===================================================================
+Protocol Hierarchy Statistics
+Filter: 
+
+frame                                    frames:36471 bytes:2061234
+  eth                                    frames:36471 bytes:2061234
+    ip                                   frames:36471 bytes:2061234
+      tcp                                frames:36471 bytes:2061234
+        mqtt                             frames:198 bytes:21579
+        telnet                           frames:141 bytes:11239
+        http                             frames:1 bytes:254
+          data-text-lines                frames:1 bytes:254
+===================================================================

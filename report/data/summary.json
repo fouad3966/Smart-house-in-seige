@@ -1,0 +1,21 @@
+{
+ "ids": {
+  "duration_s": 59,
+  "baseline_pps_avg": 6.4,
+  "peak_pps": 3400,
+  "peak_flood_pps": 3395
+ },
+ "ips": {
+  "from_bot_total": 21066,
+  "to_bot_total": 12,
+  "last_reply_s": 19.15
+ },
+ "ml": {
+  "ids:other_ports": 2,
+  "ids:telnet": 10,
+  "ids:syn": 13,
+  "ids:rst": 3,
+  "ips:other_ports": 1,
+  "ips:syn": 13
+ }
+}

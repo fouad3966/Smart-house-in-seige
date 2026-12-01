@@ -1,0 +1,67 @@
+
+===================================================================
+Follow: tcp,ascii
+Filter: tcp.stream eq 81
+Node 0: 172.30.0.66:40866
+Node 1: 172.30.0.23:23
+	18
+
+IPCam-HD login: 
+6
+root
+
+	10
+Password: 
+7
+vizxv
+
+	57
+
+
+BusyBox v1.19.4 (2015-03-12) built-in shell (ash)
+# 
+8
+enable
+
+	2
+# 
+8
+system
+
+	2
+# 
+7
+shell
+
+	2
+# 
+4
+sh
+
+	2
+# 
+20
+/bin/busybox ECCHI
+
+	27
+ECCHI: applet not found
+# 
+16
+ls /etc/config
+
+	38
+mqtt.conf  network.conf  wifi.conf
+# 
+27
+cat /etc/config/mqtt.conf
+
+	72
+broker=172.30.0.10
+port=1883
+mqtt_user=home
+mqtt_pass=S3cretHome!
+# 
+6
+exit
+
+===================================================================

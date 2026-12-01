@@ -1,0 +1,7 @@
+
+Warns (6960)
+=============
+   Frequency      Group           Protocol  Summary
+         142   Sequence                TCP  Connection reset (RST)
+        6814   Sequence                TCP  This frame is a (suspected) out-of-order segment
+           4   Sequence                TCP  ACKed segment that wasn't captured (common at capture start)

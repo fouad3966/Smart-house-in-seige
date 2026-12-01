@@ -1,0 +1,13 @@
+Chain DOCKER-USER (1 references)
+    pkts      bytes target     prot opt in     out     source               destination         
+       0        0 ACCEPT     tcp  --  br-iot *       172.30.0.66          172.30.0.5           tcp spt:9000 /* iotlab-ips-control */
+       0        0 ACCEPT     tcp  --  br-iot *       172.30.0.5           172.30.0.66          tcp dpt:9000 /* iotlab-ips-control */
+      15     2287 ACCEPT     udp  --  br-iot *       172.30.0.66          172.30.0.5           udp dpt:5005 /* iotlab-ips-control */
+       0        0 DROP       all  --  br-iot *       0.0.0.0/0            172.30.0.66          /* iotlab-ips */
+   21056   843360 DROP       all  --  br-iot *       172.30.0.66          0.0.0.0/0            /* iotlab-ips */
+ 1526187 136138335 ACCEPT     all  --  eth0   *       0.0.0.0/0            0.0.0.0/0           
+       0        0 ACCEPT     all  --  eth1   *       0.0.0.0/0            0.0.0.0/0           
+       0        0 ACCEPT     tcp  --  !eth0  services1  0.0.0.0/0            0.0.0.0/0            tcp dpt:3128
+       0        0 ACCEPT     tcp  --  !eth0  services1  0.0.0.0/0            0.0.0.0/0            tcp dpt:5555
+       0        0 ACCEPT     tcp  --  !eth0  services1  0.0.0.0/0            0.0.0.0/0            tcp dpt:53
+       0        0 REJECT     tcp  --  !eth0  services1  0.0.0.0/0            0.0.0.0/0            reject-with icmp-port-unreachable

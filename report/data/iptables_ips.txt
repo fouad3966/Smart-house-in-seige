@@ -1,0 +1,12 @@
+-N DOCKER-USER
+-A DOCKER-USER -s 172.30.0.66/32 -d 172.30.0.5/32 -i br-iot -p tcp -m tcp --sport 9000 -m comment --comment iotlab-ips-control -j ACCEPT
+-A DOCKER-USER -s 172.30.0.5/32 -d 172.30.0.66/32 -i br-iot -p tcp -m tcp --dport 9000 -m comment --comment iotlab-ips-control -j ACCEPT
+-A DOCKER-USER -s 172.30.0.66/32 -d 172.30.0.5/32 -i br-iot -p udp -m udp --dport 5005 -m comment --comment iotlab-ips-control -j ACCEPT
+-A DOCKER-USER -d 172.30.0.66/32 -i br-iot -m comment --comment iotlab-ips -j DROP
+-A DOCKER-USER -s 172.30.0.66/32 -i br-iot -m comment --comment iotlab-ips -j DROP
+-A DOCKER-USER -i eth0 -j ACCEPT
+-A DOCKER-USER -i eth1 -j ACCEPT
+-A DOCKER-USER ! -i eth0 -o services1 -p tcp -m tcp --dport 3128 -j ACCEPT
+-A DOCKER-USER ! -i eth0 -o services1 -p tcp -m tcp --dport 5555 -j ACCEPT
+-A DOCKER-USER ! -i eth0 -o services1 -p tcp -m tcp --dport 53 -j ACCEPT
+-A DOCKER-USER ! -i eth0 -o services1 -p tcp -j REJECT --reject-with icmp-port-unreachable
